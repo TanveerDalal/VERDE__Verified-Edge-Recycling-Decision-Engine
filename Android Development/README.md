@@ -76,7 +76,7 @@ VERDE 2.0 is a rebuild of the resident app with a cleaner design. It follows the
 - [x] Settings screen with a connection test for the Pi classifier and Llama
 - [x] Scan screen (Pi camera, phone photo or gallery photo) and Result screen with the bin first
 - [x] Bottom tabs: Scan, Ask and Settings
-- [ ] Ask screen (the tab is a placeholder for now)
+- [x] Ask screen: chat with a switch between Llama on the Pi and built-in answers on the phone, with the safety check first
 
 The app is being built step by step, so the checklist above is the best guide to what works today.
 
