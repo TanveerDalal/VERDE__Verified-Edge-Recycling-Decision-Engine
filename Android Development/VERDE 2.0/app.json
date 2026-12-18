@@ -1,28 +1,48 @@
 {
   "expo": {
-    "name": "verde-app",
+    "name": "Verde",
     "slug": "verde-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.verde.rn",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Verde uses the camera to photograph the item you want to recycle.",
+        "NSPhotoLibraryUsageDescription": "Verde can classify a photo you choose from your library.",
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+      }
     },
     "android": {
+      "package": "com.verde.rn",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0D1C16",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "permissions": ["CAMERA"],
       "predictiveBackGestureEnabled": false
     },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Verde uses the camera to photograph the item you want to recycle.",
+          "photosPermission": "Verde can classify a photo you choose from your library."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": { "usesCleartextTraffic": true }
+        }
+      ]
+    ],
     "web": {
       "favicon": "./assets/favicon.png"
-    },
-    "plugins": [
-      "expo-build-properties"
-    ]
+    }
   }
 }
