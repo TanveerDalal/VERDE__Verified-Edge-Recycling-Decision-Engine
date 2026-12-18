@@ -1,22 +1,198 @@
-// Temporary placeholder. The real chat arrives in Step 6.
+// Ask: a chat with Verde. The chip at the top switches between Llama 3.1 8B on the Pi and the
+// built-in checked answers on the phone. A safety check always runs first.
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Body, H1, Screen } from '../components/ui';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { ask } from '../api/llama';
+import { Chip, H1, Screen } from '../components/ui';
+import { useSettings } from '../state/settings';
 import type { TabParams } from '../../App';
+
+interface Msg {
+  id: string;
+  from: 'user' | 'verde';
+  text: string;
+  source?: string;
+}
+
+const QUICK = ['Batteries?', 'Glass jars?', 'Coffee cups?', 'Pizza box?'];
 
 type Props = BottomTabScreenProps<TabParams, 'Ask'>;
 
-export function AskScreen({ route }: Props) {
+export function AskScreen({ route, navigation }: Props) {
+  const { settings, update, palette } = useSettings();
+  const [messages, setMessages] = useState<Msg[]>([
+    { id: 'welcome', from: 'verde', text: "Hi! I'm Verde. Ask me where anything goes, or scan an item." },
+  ]);
+  const [input, setInput] = useState('');
+  const [typing, setTyping] = useState(false);
+  const listRef = useRef<FlatList<Msg>>(null);
+  const counter = useRef(0);
+
+  const send = useCallback(
+    async (raw: string) => {
+      const question = raw.trim();
+      if (!question || typing) return;
+      const id = () => `m${counter.current++}`;
+      setMessages((m) => [...m, { id: id(), from: 'user', text: question }]);
+      setInput('');
+      setTyping(true);
+      const answer = await ask(question, {
+        engine: settings.engine,
+        piAddress: settings.piAddress,
+        token: settings.llamaToken,
+      });
+      setMessages((m) => [...m, { id: id(), from: 'verde', text: answer.text, source: answer.source }]);
+      setTyping(false);
+    },
+    [typing, settings.engine, settings.piAddress, settings.llamaToken],
+  );
+
+  // A question sent from the Result screen ("Ask Verde about this")
+  const prefill = route.params?.prefill;
+  useEffect(() => {
+    if (prefill) {
+      send(prefill);
+      navigation.setParams({ prefill: undefined });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill]);
+
+  useEffect(() => {
+    listRef.current?.scrollToEnd({ animated: true });
+  }, [messages, typing]);
+
+  const onPi = settings.engine === 'pi';
+
   return (
-    <Screen style={styles.pad}>
-      <H1>Ask Verde</H1>
-      <View style={{ height: 8 }} />
-      <Body muted>The chat is coming in the next step.</Body>
-      {route.params?.prefill ? <Body>Your question: {route.params.prefill}</Body> : null}
+    <Screen>
+      <View style={styles.header}>
+        <H1>Ask Verde</H1>
+        <Chip
+          selected
+          label={onPi ? '🦙 Pi · Llama 3.1 8B' : '📱 On phone · built-in'}
+          accessibilityLabel={`Answering with ${onPi ? 'Llama on the Raspberry Pi' : 'built-in answers on this phone'}. Tap to switch.`}
+          onPress={() => update({ engine: onPi ? 'builtin' : 'pi' })}
+        />
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <FlatList
+          ref={listRef}
+          data={messages}
+          keyExtractor={(m) => m.id}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => <Bubble msg={item} />}
+          ListFooterComponent={
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.typing, { color: palette.textMuted }]}
+            >
+              {typing ? (onPi ? 'Llama is writing… this takes about 15–20 seconds' : 'Verde is typing…') : ''}
+            </Text>
+          }
+        />
+
+        <View style={styles.quickRow}>
+          {QUICK.map((q) => (
+            <Chip key={q} label={q} onPress={() => send(q)} />
+          ))}
+        </View>
+
+        <View style={[styles.inputRow, { borderTopColor: palette.border, backgroundColor: palette.bg }]}>
+          <TextInput
+            accessibilityLabel="Message Verde"
+            value={input}
+            onChangeText={setInput}
+            onSubmitEditing={() => send(input)}
+            returnKeyType="send"
+            placeholder="Message Verde"
+            placeholderTextColor={palette.textMuted}
+            style={[
+              styles.input,
+              { backgroundColor: palette.surfaceAlt, color: palette.text, borderColor: palette.border },
+            ]}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            disabled={!input.trim() || typing}
+            onPress={() => send(input)}
+            style={[styles.send, { backgroundColor: palette.accent, opacity: !input.trim() || typing ? 0.5 : 1 }]}
+          >
+            <Text style={{ color: palette.onAccent, fontSize: 20, fontWeight: '800' }}>↑</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ pad: { padding: 20, gap: 8 } });
+function Bubble({ msg }: { msg: Msg }) {
+  const { palette } = useSettings();
+  const mine = msg.from === 'user';
+  return (
+    <View style={[styles.bubbleWrap, { alignItems: mine ? 'flex-end' : 'flex-start' }]}>
+      <View
+        style={[
+          styles.bubble,
+          {
+            backgroundColor: mine ? palette.userBubble : palette.assistantBubble,
+            borderBottomRightRadius: mine ? 4 : 18,
+            borderBottomLeftRadius: mine ? 18 : 4,
+          },
+        ]}
+      >
+        <Text selectable style={{ color: mine ? palette.onUserBubble : palette.onAssistantBubble, fontSize: 16, lineHeight: 22 }}>
+          {msg.text}
+        </Text>
+      </View>
+      {!!msg.source && <Text style={[styles.source, { color: palette.textMuted }]}>{msg.source}</Text>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  list: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  bubbleWrap: { gap: 4 },
+  bubble: { maxWidth: '86%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
+  source: { fontSize: 11, marginHorizontal: 6, maxWidth: '86%' },
+  typing: { fontSize: 13, marginLeft: 8, marginTop: 4 },
+  quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  input: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    fontSize: 16,
+  },
+  send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+});
