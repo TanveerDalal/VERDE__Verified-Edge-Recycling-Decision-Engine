@@ -4,7 +4,7 @@
 
 import { models, setTelemetryEnabled, useLLMChatSession } from 'react-native-executorch';
 import { useCallback, useEffect, useRef } from 'react';
-import { cleanAnswer, SYSTEM_PROMPT, userPrompt } from './prompt';
+import { cleanAnswer, INITIAL_MESSAGES, userPrompt } from './prompt';
 
 setTelemetryEnabled(false); // VERDE is privacy-first: don't send model download statistics
 
@@ -24,7 +24,7 @@ export interface RunnerProps {
 // Created once, so the model is not reloaded on every render.
 const MODEL = models.llm.LLAMA3_2_1B.DEFAULT;
 const OPTIONS = {
-  initialMessages: [{ role: 'system' as const, content: SYSTEM_PROMPT }],
+    initialMessages: INITIAL_MESSAGES,
   generationConfig: { maxNewTokens: 160, temperature: 0.2 },
 };
 

@@ -1,0 +1,584 @@
+{
+ "version": 1,
+ "note": "Checked UK household recycling facts for VERDE. Written from general UK guidance (WRAP / Recycle Now / council A-Z lists). Rules vary by council, so each answer says so where it matters. Keep Pi/knowledge_uk.json and VERDE 2.0/src/logic/knowledge.json identical.",
+ "items": [
+  {
+   "id": "plastic_bottle",
+   "name": "Plastic bottles",
+   "bin": "recycling",
+   "keys": [
+    "bottle",
+    "plastic bottle",
+    "water bottle",
+    "drinks bottle",
+    "milk bottle",
+    "shampoo bottle",
+    "detergent bottle",
+    "squash bottle"
+   ],
+   "answer": "Empty it, give it a quick rinse and squash it. Most councils want the lid screwed back on, but some ask for it off, so follow your own council's list. Clean bottles get recycled, while dirty ones can spoil a whole load."
+  },
+  {
+   "id": "plastic_tubs",
+   "name": "Plastic pots, tubs and trays",
+   "bin": "recycling",
+   "keys": [
+    "pot",
+    "tub",
+    "tray",
+    "yoghurt pot",
+    "yogurt pot",
+    "margarine tub",
+    "ready meal tray",
+    "punnet",
+    "takeaway container",
+    "plastic tray",
+    "plastic tub",
+    "plastic pot"
+   ],
+   "answer": "Scrape out the food, give it a quick rinse and peel off any film lid. Most councils take pots, tubs and trays, but black plastic and greasy takeaway boxes are often refused, so check your council's list."
+  },
+  {
+   "id": "soft_plastic",
+   "name": "Soft plastic, bags and film",
+   "bin": "special",
+   "keys": [
+    "plastic bag",
+    "carrier bag",
+    "film",
+    "cling film",
+    "bubble wrap",
+    "crisp packet",
+    "crisp",
+    "wrapper",
+    "bread bag",
+    "sweet wrapper",
+    "plastic wrapper"
+   ],
+   "answer": "Soft plastic doesn't go in most kerbside recycling bins. Keep it clean and dry and take it to a supermarket soft-plastic drop-off point. A growing number of councils collect it too, so check yours. If neither is possible, it goes in general waste."
+  },
+  {
+   "id": "glass_container",
+   "name": "Glass bottles and jars",
+   "bin": "glass",
+   "keys": [
+    "glass",
+    "jar",
+    "glass bottle",
+    "glass jar",
+    "wine bottle",
+    "beer bottle",
+    "jam jar",
+    "sauce jar",
+    "glass milk bottle"
+   ],
+   "answer": "Empty and rinse it, and take the lid off. Labels can stay on. Only bottles and jars go in the glass bin, and some councils ask you to sort clear, green and brown glass."
+  },
+  {
+   "id": "glass_not",
+   "name": "Drinking glasses, Pyrex and window glass",
+   "bin": "general",
+   "keys": [
+    "drinking glass",
+    "pyrex",
+    "ovenware",
+    "mirror",
+    "window glass",
+    "wine glass",
+    "glassware",
+    "broken glass"
+   ],
+   "answer": "This glass melts at a different temperature from bottles and jars, so it spoils the batch if it goes in the glass bank. If it's in good condition, donate it. Otherwise wrap broken pieces safely and put them in general waste, or take them to your recycling centre."
+  },
+  {
+   "id": "ceramics",
+   "name": "Ceramics and crockery",
+   "bin": "general",
+   "keys": [
+    "mug",
+    "plate",
+    "bowl",
+    "crockery",
+    "ceramic",
+    "pottery",
+    "china",
+    "tea cup",
+    "teacup",
+    "flower pot"
+   ],
+   "answer": "Ceramics can't go in the glass bank or mixed recycling. If it isn't broken, donate it to a charity shop. Otherwise wrap it up safely and put it in general waste, or take it to your recycling centre."
+  },
+  {
+   "id": "metal_cans",
+   "name": "Metal cans and tins",
+   "bin": "recycling",
+   "keys": [
+    "metal",
+    "tin",
+    "tin can",
+    "drinks can",
+    "beer can",
+    "soup can",
+    "food tin",
+    "baked bean",
+    "tuna",
+    "coke can",
+    "cans",
+    "can of",
+    "food can",
+    "aluminium can",
+    "aluminum can"
+   ],
+   "answer": "Empty and rinse it. The label can stay on, and it's fine to squash it. Metal can be recycled again and again, so cans and tins are some of the most useful things to recycle."
+  },
+  {
+   "id": "foil",
+   "name": "Aluminium foil and foil trays",
+   "bin": "recycling",
+   "keys": [
+    "foil",
+    "tin foil",
+    "foil tray",
+    "aluminium foil",
+    "aluminum foil",
+    "baking foil"
+   ],
+   "answer": "Wipe off any food, then scrunch kitchen foil into a big ball. Do the scrunch test: if it stays in a ball it is foil, and if it springs back it is plastic film. Greasy foil goes in general waste, and a few councils don't take foil at all, so check yours."
+  },
+  {
+   "id": "aerosol",
+   "name": "Aerosol cans",
+   "bin": "recycling",
+   "keys": [
+    "aerosol",
+    "deodorant",
+    "hairspray",
+    "spray can",
+    "air freshener"
+   ],
+   "answer": "Only recycle them when they are completely empty. Don't squash or pierce them. Most councils take empty aerosols in mixed recycling. If one still has something in it, take it to your recycling centre as hazardous waste."
+  },
+  {
+   "id": "cardboard",
+   "name": "Cardboard and boxes",
+   "bin": "recycling",
+   "keys": [
+    "cardboard",
+    "box",
+    "parcel",
+    "cereal box",
+    "delivery box",
+    "shoe box",
+    "brown box"
+   ],
+   "answer": "Flatten it and take off tape, labels and any plastic packaging. Keep it dry, because wet or greasy card spoils the paper in the load. Very large boxes may need cutting up to fit, or can go to your recycling centre."
+  },
+  {
+   "id": "pizza_box",
+   "name": "Pizza boxes",
+   "bin": "recycling",
+   "keys": [
+    "pizza",
+    "pizza box"
+   ],
+   "answer": "Only the clean parts. Tear off the greasy bits for food or general waste, then recycle the clean lid. Grease soaks into card and spoils the load, which is why the dirty base can't be recycled. Some councils take the whole box, so check yours."
+  },
+  {
+   "id": "paper",
+   "name": "Paper, newspapers and envelopes",
+   "bin": "recycling",
+   "keys": [
+    "paper",
+    "newspaper",
+    "magazine",
+    "junk mail",
+    "envelope",
+    "letter",
+    "leaflet",
+    "catalogue",
+    "flyer",
+    "office paper",
+    "shredded paper"
+   ],
+   "answer": "Clean, dry paper is easy to recycle, and envelopes with plastic windows are fine in most areas. Shredded paper often isn't accepted loose, so bag it and check your council, or put it in your home compost."
+  },
+  {
+   "id": "cartons",
+   "name": "Food and drink cartons",
+   "bin": "recycling",
+   "keys": [
+    "carton",
+    "tetra pak",
+    "juice carton",
+    "milk carton",
+    "soup carton",
+    "drinks carton"
+   ],
+   "answer": "Empty it, rinse it and squash it. Most councils take cartons in mixed recycling. Plastic lids and spouts are sometimes refused, so check yours. Cartons are mostly card, which is why they are worth recycling."
+  },
+  {
+   "id": "wrapping_paper",
+   "name": "Wrapping paper and cards",
+   "bin": "recycling",
+   "keys": [
+    "wrapping paper",
+    "gift wrap",
+    "christmas card",
+    "greeting card",
+    "birthday card",
+    "gift paper"
+   ],
+   "answer": "Do the scrunch test: scrunch it in your hand, and if it stays scrunched it is paper and can be recycled. If it springs back, or has glitter or foil on it, it goes in general waste. Take off tape, ribbons and bows first."
+  },
+  {
+   "id": "tissues",
+   "name": "Tissues, kitchen roll and paper towels",
+   "bin": "general",
+   "keys": [
+    "tissue",
+    "kitchen roll",
+    "paper towel",
+    "napkin",
+    "toilet paper",
+    "kitchen paper",
+    "paper napkin",
+    "toilet roll"
+   ],
+   "answer": "Used tissues and paper towels are too dirty, and their fibres too short, to be recycled again. Plain ones that haven't touched chemicals or grease can go in a home compost bin. Cardboard tubes from toilet roll can go in your paper and card recycling."
+  },
+  {
+   "id": "wipes",
+   "name": "Wet wipes",
+   "bin": "general",
+   "keys": [
+    "wet wipe",
+    "wipe",
+    "baby wipe",
+    "cleaning wipe",
+    "flushable wipe"
+   ],
+   "answer": "Bag them first. Most wipes contain plastic, so they don't break down. Never flush them, not even ones labelled flushable, because they block drains and pollute rivers."
+  },
+  {
+   "id": "nappies",
+   "name": "Nappies and sanitary products",
+   "bin": "general",
+   "keys": [
+    "nappy",
+    "diaper",
+    "sanitary",
+    "tampon",
+    "sanitary pad",
+    "incontinence"
+   ],
+   "answer": "Seal them in a bag first. Some councils run a separate nappy collection, so check yours. Never flush nappies, pads or tampons."
+  },
+  {
+   "id": "food_waste",
+   "name": "Food waste",
+   "bin": "food",
+   "keys": [
+    "food",
+    "peel",
+    "scrap",
+    "banana",
+    "apple",
+    "vegetable",
+    "fruit",
+    "meat",
+    "bone",
+    "tea bag",
+    "teabag",
+    "coffee ground",
+    "eggshell",
+    "bread",
+    "rice",
+    "pasta",
+    "cooked food",
+    "food waste",
+    "leftovers",
+    "leftover food"
+   ],
+   "answer": "Put it in your food caddy, lined with a compostable liner if your council allows, or newspaper, never an ordinary plastic bag. Cooked food, meat, bones, peelings, tea bags and coffee grounds are usually all accepted. Keep packaging and liquids out. If you have no food collection, ask your council or compost at home."
+  },
+  {
+   "id": "garden_waste",
+   "name": "Garden waste",
+   "bin": "food",
+   "keys": [
+    "garden",
+    "grass",
+    "leaf",
+    "hedge",
+    "branch",
+    "weed",
+    "prunings",
+    "plant",
+    "flower",
+    "lawn",
+    "twig",
+    "garden waste",
+    "leaves"
+   ],
+   "answer": "Grass, leaves, hedge clippings, weeds and small branches go in your garden waste bin or home compost. Keep out soil, stones, plastic pots and bags. Some councils charge for a garden bin or collect it only for part of the year, so check yours."
+  },
+  {
+   "id": "textiles",
+   "name": "Clothes and textiles",
+   "bin": "textile",
+   "keys": [
+    "clothes",
+    "clothing",
+    "textile",
+    "fabric",
+    "shoe",
+    "towel",
+    "bedding",
+    "jumper",
+    "jeans",
+    "shirt",
+    "sock",
+    "curtain",
+    "blanket",
+    "coat",
+    "trainers",
+    "shoes",
+    "boots"
+   ],
+   "answer": "Not for your recycling bin. Wearable items can go to a charity shop or clothes bank. Worn-out clothes, bedding and towels can often go in a textile bank too, if they are bagged, clean and dry. Some councils now collect textiles from your doorstep, so check yours."
+  },
+  {
+   "id": "batteries",
+   "name": "Batteries",
+   "bin": "special",
+   "keys": [
+    "battery",
+    "rechargeable battery",
+    "button cell",
+    "lithium battery",
+    "car battery"
+   ],
+   "answer": "Never put batteries in any bin, because they can start fires in bin lorries and recycling plants. Take them to a battery drop-off point; most supermarkets and many shops have one, and so do recycling centres. Tape over the ends of 9V and lithium batteries first."
+  },
+  {
+   "id": "electricals",
+   "name": "Electricals and cables",
+   "bin": "special",
+   "keys": [
+    "phone",
+    "charger",
+    "cable",
+    "electronics",
+    "laptop",
+    "headphones",
+    "tv",
+    "television",
+    "toaster",
+    "kettle",
+    "electrical",
+    "appliance",
+    "remote control",
+    "camera",
+    "console",
+    "power bank",
+    "ipad",
+    "mobile phone",
+    "mobile"
+   ],
+   "answer": "Anything with a plug or a battery shouldn't go in any bin. Take it to your household recycling centre or a shop's take-back point; shops that sell electricals have to take back a similar old item. Wipe personal data from phones and laptops first, and think about donating or selling working ones."
+  },
+  {
+   "id": "light_bulbs",
+   "name": "Light bulbs",
+   "bin": "special",
+   "keys": [
+    "bulb",
+    "light bulb",
+    "led",
+    "fluorescent",
+    "lamp",
+    "light tube",
+    "lightbulb"
+   ],
+   "answer": "LED, energy-saving and fluorescent bulbs should go to your recycling centre or a shop's take-back point. Old-style filament and halogen bulbs go in general waste. None of them go in the glass bank, because the glass is different."
+  },
+  {
+   "id": "vapes",
+   "name": "Vapes",
+   "bin": "special",
+   "keys": [
+    "vape",
+    "e cigarette",
+    "e-cigarette",
+    "vaping"
+   ],
+   "answer": "Never put vapes in any bin, because the battery can start fires. Shops that sell vapes should take used ones back, or you can use the small electricals bin at your recycling centre. Take the battery out first if you can."
+  },
+  {
+   "id": "coffee_cup",
+   "name": "Takeaway coffee cups",
+   "bin": "special",
+   "keys": [
+    "coffee cup",
+    "takeaway cup",
+    "paper cup",
+    "disposable cup",
+    "takeaway coffee"
+   ],
+   "answer": "Most takeaway cups have a thin plastic lining, so they don't go in home recycling. Look for a cup recycling point at a coffee shop or store, or use general waste. The plastic lid can usually go in mixed recycling. A few councils do accept cups, so check yours."
+  },
+  {
+   "id": "coffee_pods",
+   "name": "Coffee pods",
+   "bin": "special",
+   "keys": [
+    "coffee pod",
+    "pod",
+    "capsule",
+    "nespresso"
+   ],
+   "answer": "Most pods are too small and made of mixed materials to recycle at home. Many brands run a free post-back or drop-off scheme, so check the box. Tip the used coffee into your food caddy first."
+  },
+  {
+   "id": "paint",
+   "name": "Paint, oil and chemicals",
+   "bin": "special",
+   "keys": [
+    "paint",
+    "chemical",
+    "solvent",
+    "bleach",
+    "white spirit",
+    "spray paint",
+    "thinner",
+    "pesticide",
+    "engine oil",
+    "motor oil",
+    "weedkiller"
+   ],
+   "answer": "Never pour these down a drain or put them in a bin. Take leftovers to your household recycling centre, or give usable paint to a community reuse scheme. Keep them in their original labelled container."
+  },
+  {
+   "id": "cooking_oil",
+   "name": "Cooking oil and fat",
+   "bin": "special",
+   "keys": [
+    "cooking oil",
+    "oil",
+    "fat",
+    "grease",
+    "lard",
+    "frying oil"
+   ],
+   "answer": "Never pour it down the sink, because it blocks drains. Let it cool, put it in a sealed container and take it to your recycling centre, which usually accepts used cooking oil. For small amounts of fat, soak it into kitchen roll and use general waste."
+  },
+  {
+   "id": "medicines",
+   "name": "Medicines",
+   "bin": "special",
+   "keys": [
+    "medicine",
+    "pill",
+    "prescription",
+    "antibiotic",
+    "inhaler",
+    "needle",
+    "sharps",
+    "tablets"
+   ],
+   "answer": "Take unused or out-of-date medicines back to a pharmacy. Don't put them in a bin or flush them. Needles and sharps need a special sharps box from your pharmacy or doctor."
+  },
+  {
+   "id": "polystyrene",
+   "name": "Polystyrene and foam",
+   "bin": "general",
+   "keys": [
+    "polystyrene",
+    "styrofoam",
+    "foam",
+    "packing peanut",
+    "foam packaging"
+   ],
+   "answer": "Most kerbside collections don't take it. Reuse the packaging if you can. A few recycling centres accept clean white polystyrene, so check yours before you go."
+  },
+  {
+   "id": "bulky",
+   "name": "Furniture, mattresses and large items",
+   "bin": "special",
+   "keys": [
+    "furniture",
+    "sofa",
+    "mattress",
+    "fridge",
+    "freezer",
+    "wardrobe",
+    "bed",
+    "carpet",
+    "bulky",
+    "washing machine"
+   ],
+   "answer": "These are too big for your bins. Book a council bulky waste collection or take them to your recycling centre. If they're in good condition, donate or sell them first. Fridges, freezers and mattresses need special handling, so say what it is when you book."
+  },
+  {
+   "id": "wood",
+   "name": "Wood and timber",
+   "bin": "special",
+   "keys": [
+    "wood",
+    "timber",
+    "fence",
+    "pallet",
+    "plywood",
+    "chipboard"
+   ],
+   "answer": "Take wood to your household recycling centre, which usually has a wood skip. Don't put it in your bins. Painted or treated wood and chipboard may need a different skip, so ask on site."
+  },
+  {
+   "id": "christmas_tree",
+   "name": "Christmas trees",
+   "bin": "food",
+   "keys": [
+    "christmas tree",
+    "real tree",
+    "tree"
+   ],
+   "answer": "Real trees can be recycled: many councils collect them in January, or you can take yours to a recycling centre or a charity collection. Take off all decorations and the stand first. Artificial trees can't be recycled, so reuse or donate them."
+  },
+  {
+   "id": "egg_box",
+   "name": "Egg boxes",
+   "bin": "recycling",
+   "keys": [
+    "egg box",
+    "egg carton"
+   ],
+   "answer": "Cardboard egg boxes go in your mixed recycling or paper and card. Clear plastic ones can go in mixed recycling too. Foam ones are general waste."
+  },
+  {
+   "id": "toothbrush",
+   "name": "Toothbrushes and toothpaste tubes",
+   "bin": "general",
+   "keys": [
+    "toothbrush",
+    "toothpaste",
+    "razor",
+    "pen",
+    "pens"
+   ],
+   "answer": "These are made of mixed materials, so they usually can't go in home recycling. Some brands and shops run free take-back schemes, so check in store."
+  },
+  {
+   "id": "lids",
+   "name": "Bottle and jar lids",
+   "bin": "recycling",
+   "keys": [
+    "lid",
+    "bottle cap",
+    "jar lid",
+    "cap",
+    "bottle top"
+   ],
+   "answer": "Plastic lids usually go back on their plastic bottle before recycling. Metal lids from jars can go in with metal recycling, and glass jars should have their lid taken off. Large plastic lids, like those on peanut butter jars, are often refused, so check your council."
+  }
+ ]
+}
