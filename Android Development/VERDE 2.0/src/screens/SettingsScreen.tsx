@@ -9,6 +9,7 @@ import { getRelayMode, setRelayMode } from '../api/relay';
 import { Body, Button, Card, Chip, H1, Screen } from '../components/ui';
 import { cleanAddress } from '../logic/address';
 import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
+import type { BackgroundState } from '../phone/background';
 import type { WorkerState } from '../phone/worker';
 import { ThemeMode, useSettings, WhatsAppBrain } from '../state/settings';
 
@@ -17,6 +18,19 @@ const THEMES: { mode: ThemeMode; label: string }[] = [
   { mode: 'light', label: 'Light' },
   { mode: 'dark', label: 'Dark' },
 ];
+
+function backgroundLine(state: BackgroundState, reason?: string): string | null {
+  switch (state) {
+    case 'on':
+      return '✓ Verde keeps running behind other apps (see the notification "Verde is answering WhatsApp").';
+    case 'starting':
+      return '… Starting the background service…';
+    case 'unavailable':
+      return `✗ Can't keep Verde running behind other apps. ${reason ?? ''}`.trim();
+    default:
+      return null;
+  }
+}
 
 function workerLine(state: WorkerState, answered: number, error?: string): string {
   switch (state) {
@@ -29,7 +43,7 @@ function workerLine(state: WorkerState, answered: number, error?: string): strin
     case 'auth_error':
       return '✗ The Pi did not accept the Llama token. Check it above.';
     default:
-      return 'Not connected yet. Phone mode needs the model ready and Verde open on screen.';
+      return 'Not connected yet. Phone mode needs the model ready and the Pi address and token filled in.';
   }
 }
 
@@ -176,11 +190,17 @@ export function SettingsScreen() {
               <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
                 {workerLine(brain.worker.state, brain.worker.answered, brain.worker.error)}
               </Text>
+              {backgroundLine(brain.background.state, brain.background.reason) && (
+                <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                  {backgroundLine(brain.background.state, brain.background.reason)}
+                </Text>
+              )}
             </>
           )}
           <Body muted style={{ marginTop: 10 }}>
             The Pi always receives the WhatsApp message and checks it is safe. In Phone mode it hands the question to this
-            app, so keep Verde open with the screen on. If the phone is off, WhatsApp gets the checked answer instead.
+            app, which answers with Llama 3.2 1B even while you are in WhatsApp. If the phone is off or the app was closed,
+            WhatsApp gets the checked answer instead.
           </Body>
         </Card>
 

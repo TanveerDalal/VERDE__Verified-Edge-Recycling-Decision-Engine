@@ -1,6 +1,7 @@
 // Everything about Llama 3.2 1B on this phone:
 //  - loads the model (only when you choose it) and tells the rest of the app how it is doing
-//  - while "WhatsApp answers with: Phone" is on, answers the questions the Pi hands over
+//  - while "WhatsApp answers with: Phone" is on, answers the questions the Pi hands over, even when
+//    you are in another app (an Android foreground service keeps Verde and the model alive)
 //
 // The model needs the development build. In Expo Go it can't load, so this file says
 // "unavailable" and the rest of the app keeps working.
@@ -11,6 +12,7 @@ import { AppState } from 'react-native';
 import { pollNext, postReply } from '../api/relay';
 import { useSettings } from '../state/settings';
 import type { RunnerProps, RunnerState } from './Runner';
+import { BackgroundState, createBackgroundKeeper } from './background';
 import { startWorker, WorkerState } from './worker';
 
 export type LlmStatus = 'off' | 'unavailable' | 'downloading' | 'loading' | 'ready' | 'error';
@@ -18,6 +20,8 @@ export type LlmStatus = 'off' | 'unavailable' | 'downloading' | 'loading' | 'rea
 export interface PhoneBrain {
   llm: { status: LlmStatus; progress: number; message?: string };
   worker: { state: WorkerState; answered: number; error?: string };
+  /** Whether Android is keeping Verde alive behind other apps (the "Verde is answering WhatsApp" notification). */
+  background: { state: BackgroundState; reason?: string };
   /** Llama 3.2 1B on this phone rewrites one checked fact. Rejects with a readable reason if it can't. */
   askLocal: (question: string, fact: string) => Promise<string>;
 }
@@ -103,7 +107,7 @@ export function PhoneBrainProvider({ children }: { children: React.ReactNode }) 
     return r.answer(question, fact);
   }, []);
 
-  // --- WhatsApp phone mode: answer the Pi's questions while the app is open ---------------
+  // --- WhatsApp phone mode: answer the Pi's questions, also while Verde is behind another app ----
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setAppActive(s === 'active'));
@@ -113,27 +117,47 @@ export function PhoneBrainProvider({ children }: { children: React.ReactNode }) 
   const [worker, setWorker] = useState<PhoneBrain['worker']>({ state: 'stopped', answered: 0 });
   const address = settings.piAddress;
   const token = settings.llamaToken;
-  const running = settings.whatsappBrain === 'phone' && llm.status === 'ready' && appActive && !!address && !!token;
+  const phoneMode = settings.whatsappBrain === 'phone' && !!address && !!token;
+  const running = phoneMode && llm.status === 'ready';
+
+  // The foreground service goes on as soon as phone mode is chosen (so the model can finish downloading and
+  // loading behind WhatsApp too) and off when you switch back to the Pi.
+  const [background, setBackground] = useState<PhoneBrain['background']>({ state: 'off' });
+  const keeper = useRef<ReturnType<typeof createBackgroundKeeper> | null>(null);
+  if (!keeper.current) {
+    keeper.current = createBackgroundKeeper(
+      () => import('./backgroundDriver').then((m) => m.driver),
+      (state, reason) => setBackground({ state, reason }),
+    );
+  }
+  useEffect(() => {
+    keeper.current?.set(phoneMode);
+  }, [phoneMode]);
 
   useEffect(() => {
     if (!running) {
       setWorker((w) => ({ ...w, state: 'stopped', error: undefined }));
       return;
     }
-    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {}); // Android freezes a sleeping app, so keep the screen on
     const w = startWorker({
       poll: (signal) => pollNext(address, token, signal),
       reply: (id, answer) => postReply(address, token, id, answer),
       answer: askLocal,
       onState: (state, info) => setWorker({ state, answered: info.answered, error: info.error }),
     });
-    return () => {
-      w.stop();
-      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
-    };
+    return () => w.stop();
   }, [running, address, token, askLocal]);
 
-  const value = useMemo<PhoneBrain>(() => ({ llm, worker, askLocal }), [llm, worker, askLocal]);
+  // With the screen on and Verde in front, keep the screen awake. Behind another app Android doesn't need it.
+  useEffect(() => {
+    if (!running || !appActive) return;
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+    };
+  }, [running, appActive]);
+
+  const value = useMemo<PhoneBrain>(() => ({ llm, worker, background, askLocal }), [llm, worker, background, askLocal]);
 
   return (
     <Ctx.Provider value={value}>

@@ -49,7 +49,20 @@
           }
         }
       ],
-      "react-native-blob-util"
+      "react-native-blob-util",
+      [
+        "react-native-notify-kit",
+        {
+          "android": {
+            "foregroundService": {
+              "types": [
+                "specialUse"
+              ],
+              "specialUseSubtype": "Runs Llama 3.2 1B on this phone to answer WhatsApp questions for the VERDE recycling assistant while the app is in the background"
+            }
+          }
+        }
+      ]
     ],
     "web": {
       "favicon": "./assets/favicon.png"
