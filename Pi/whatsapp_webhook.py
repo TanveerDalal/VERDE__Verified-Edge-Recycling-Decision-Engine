@@ -36,6 +36,7 @@ secret is ever written in this file, and message text is never written to the lo
 """
 import hashlib
 import hmac
+import json
 import logging
 import os
 import queue
@@ -115,28 +116,41 @@ CLASSES = {
                 "This cannot be recycled at home. Bag it and put it in your general waste bin."),
 }
 
-SPECIAL_ANSWERS = [
-    ({"battery", "batteries"},
-     "Never put batteries in a bin, they can start fires. Take them to a battery drop-off point; most supermarkets have one."),
-    ({"pizza"},
-     "Only the clean parts. Tear off the greasy bits for food or general waste, then recycle the clean lid."),
-    ({"coffee", "cup", "cups"},
-     "Most takeaway cups have a plastic lining, so they need a cup recycling point, not your home bin. The plastic lid can usually go in recycling."),
-    ({"crisp", "crisps", "wrapper", "wrappers"},
-     "Not in most household recycling. Many supermarkets have soft-plastic drop-off points instead."),
-    ({"phone", "charger", "cable", "cables", "electronics", "laptop"},
-     "Electronics and cables shouldn't go in any bin. Take them to a household recycling centre or an electrical drop-off point."),
+# Broad words ("plastic", "metal") for questions that name a material but no specific item.
+CLASS_KEYWORDS = [
+    ("plastic", {"plastic", "plastics"}),
+    ("metal", {"metal", "metals"}),
+    ("food_garden", {"compost"}),
+    ("textile", {"textile", "textiles", "fabric", "fabrics"}),
 ]
 
-CLASS_KEYWORDS = [
-    ("paper_card", {"cardboard", "box", "boxes", "carton", "paper", "newspaper", "magazine", "envelope", "envelopes"}),
-    ("plastic", {"plastic", "bottle", "bottles", "tub", "tubs", "tray", "trays"}),
-    ("metal", {"metal", "can", "cans", "tin", "tins", "foil", "aerosol"}),
-    ("glass", {"glass", "jar", "jars"}),
-    ("food_garden", {"food", "peel", "peels", "leftovers", "banana", "apple", "garden", "grass", "leaves",
-                     "plant", "plants", "branches"}),
-    ("textile", {"clothes", "textile", "textiles", "fabric", "shoes", "towel"}),
-]
+# The checked facts for about 40 everyday items live in knowledge_uk.json, the same file the
+# phone app uses (VERDE 2.0/src/logic/knowledge.json). Keep the two copies identical.
+KNOWLEDGE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "knowledge_uk.json")
+
+
+def _forms(word):
+    out = [word, word + "s", word + "es"]
+    if word.endswith("y"):
+        out.append(word[:-1] + "ies")
+    return out
+
+
+def _load_knowledge(path):
+    with open(path, encoding="utf-8") as f:
+        items = json.load(f)["items"]
+    entries = []
+    for order, item in enumerate(items):
+        for key in item["keys"]:
+            parts = [w for w in re.split(r"[^a-z]+", key.lower()) if w]
+            if not parts:
+                continue
+            for last in _forms(parts[-1]):
+                entries.append((len(parts), len(key), order, tuple(parts[:-1]) + (last,), item))
+    return items, entries
+
+
+ITEMS, ENTRIES = _load_knowledge(KNOWLEDGE_FILE)
 
 GREETINGS = {"hi", "hello", "hey"}
 ANSWER_HELLO = "Hello! Send me a photo of an item, or ask where something goes, and I'll tell you which bin it belongs in."
@@ -169,12 +183,30 @@ def describe_class(key):
     return f"{label} \u2192 {BINS[bin_id]}. {advice}"
 
 
+def find_item(question):
+    """The checked item this question is about: the most specific phrase wins ("wine glass" over "glass")."""
+    q = [w for w in re.split(r"[^a-z]+", question.lower()) if w]
+    best = None   # (size, length, -order, item)
+    for size, length, order, phrase, item in ENTRIES:
+        n = len(phrase)
+        if not any(tuple(q[i:i + n]) == phrase for i in range(len(q) - n + 1)):
+            continue
+        score = (size, length, -order)
+        if best is None or score > best[0]:
+            best = (score, item)
+    return best[1] if best else None
+
+
+def describe_item(item):
+    return f"{item['name']} \u2192 {BINS[item['bin']]}. {item['answer']}"
+
+
 def fact_for(question):
     """The checked fact for this question, or None if Verde has none."""
+    item = find_item(question)
+    if item:
+        return describe_item(item)
     w = words(question)
-    for keys, answer in SPECIAL_ANSWERS:
-        if keys & w:
-            return answer
     for key, keys in CLASS_KEYWORDS:
         if keys & w:
             return describe_class(key)
