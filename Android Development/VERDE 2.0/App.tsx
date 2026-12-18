@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useMemo } from 'react';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PhoneBrainProvider } from './src/phone/PhoneBrain';
 import { AskScreen } from './src/screens/AskScreen';
 import { ScanScreen } from './src/screens/ScanScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -66,7 +67,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SettingsProvider>
-        <Shell />
+        <PhoneBrainProvider>
+          <Shell />
+        </PhoneBrainProvider>
       </SettingsProvider>
     </SafeAreaProvider>
   );

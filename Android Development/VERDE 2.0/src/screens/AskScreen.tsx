@@ -1,5 +1,5 @@
-// Ask: a chat with Verde. The chip at the top switches between Llama 3.1 8B on the Pi and the
-// built-in checked answers on the phone. A safety check always runs first.
+// Ask: a chat with Verde. The chip at the top switches between Llama 3.1 8B on the Pi, Llama 3.2 1B
+// on this phone, and the built-in checked answers. A safety check always runs first.
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,7 +15,8 @@ import {
 } from 'react-native';
 import { ask } from '../api/llama';
 import { Chip, H1, Screen } from '../components/ui';
-import { useSettings } from '../state/settings';
+import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
+import { Engine, useSettings } from '../state/settings';
 import type { TabParams } from '../../App';
 
 interface Msg {
@@ -25,12 +26,25 @@ interface Msg {
   source?: string;
 }
 
+const NEXT_ENGINE: Record<Engine, Engine> = { pi: 'phone', phone: 'builtin', builtin: 'pi' };
+const ENGINE_CHIP: Record<Engine, string> = {
+  pi: '🦙 Pi · Llama 3.1 8B',
+  phone: '📱 Phone · Llama 3.2 1B',
+  builtin: '📱 On phone · built-in',
+};
+const ENGINE_SPOKEN: Record<Engine, string> = {
+  pi: 'Llama 3.1 8B on the Raspberry Pi',
+  phone: 'Llama 3.2 1B on this phone',
+  builtin: 'built-in answers on this phone',
+};
+
 const QUICK = ['Batteries?', 'Glass jars?', 'Coffee cups?', 'Pizza box?'];
 
 type Props = BottomTabScreenProps<TabParams, 'Ask'>;
 
 export function AskScreen({ route, navigation }: Props) {
   const { settings, update, palette } = useSettings();
+  const brain = usePhoneBrain();
   const [messages, setMessages] = useState<Msg[]>([
     { id: 'welcome', from: 'verde', text: "Hi! I'm Verde. Ask me where anything goes, or scan an item." },
   ]);
@@ -51,11 +65,12 @@ export function AskScreen({ route, navigation }: Props) {
         engine: settings.engine,
         piAddress: settings.piAddress,
         token: settings.llamaToken,
+        local: brain.askLocal,
       });
       setMessages((m) => [...m, { id: id(), from: 'verde', text: answer.text, source: answer.source }]);
       setTyping(false);
     },
-    [typing, settings.engine, settings.piAddress, settings.llamaToken],
+    [typing, settings.engine, settings.piAddress, settings.llamaToken, brain.askLocal],
   );
 
   // A question sent from the Result screen ("Ask Verde about this")
@@ -72,7 +87,16 @@ export function AskScreen({ route, navigation }: Props) {
     listRef.current?.scrollToEnd({ animated: true });
   }, [messages, typing]);
 
-  const onPi = settings.engine === 'pi';
+  const engine = settings.engine;
+  const footer = typing
+    ? engine === 'pi'
+      ? 'Llama is writing… this takes about 15–20 seconds'
+      : engine === 'phone'
+        ? 'Llama 3.2 1B is writing on this phone…'
+        : 'Verde is typing…'
+    : engine === 'phone' && brain.llm.status !== 'ready'
+      ? describeLlm(brain.llm)
+      : '';
 
   return (
     <Screen>
@@ -80,9 +104,9 @@ export function AskScreen({ route, navigation }: Props) {
         <H1>Ask Verde</H1>
         <Chip
           selected
-          label={onPi ? '🦙 Pi · Llama 3.1 8B' : '📱 On phone · built-in'}
-          accessibilityLabel={`Answering with ${onPi ? 'Llama on the Raspberry Pi' : 'built-in answers on this phone'}. Tap to switch.`}
-          onPress={() => update({ engine: onPi ? 'builtin' : 'pi' })}
+          label={ENGINE_CHIP[engine]}
+          accessibilityLabel={`Answering with ${ENGINE_SPOKEN[engine]}. Tap to switch.`}
+          onPress={() => update({ engine: NEXT_ENGINE[engine] })}
         />
       </View>
 
@@ -98,7 +122,7 @@ export function AskScreen({ route, navigation }: Props) {
               accessibilityLiveRegion="polite"
               style={[styles.typing, { color: palette.textMuted }]}
             >
-              {typing ? (onPi ? 'Llama is writing… this takes about 15–20 seconds' : 'Verde is typing…') : ''}
+              {footer}
             </Text>
           }
         />

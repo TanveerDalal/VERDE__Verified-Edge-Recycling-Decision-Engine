@@ -2,11 +2,15 @@
 
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PiError } from '../api/http';
 import { llamaHealth } from '../api/llama';
 import { isPiOnline } from '../api/pi';
+import { getRelayMode, setRelayMode } from '../api/relay';
 import { Body, Button, Card, Chip, H1, Screen } from '../components/ui';
 import { cleanAddress } from '../logic/address';
-import { ThemeMode, useSettings } from '../state/settings';
+import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
+import type { WorkerState } from '../phone/worker';
+import { ThemeMode, useSettings, WhatsAppBrain } from '../state/settings';
 
 const THEMES: { mode: ThemeMode; label: string }[] = [
   { mode: 'system', label: 'System' },
@@ -14,8 +18,25 @@ const THEMES: { mode: ThemeMode; label: string }[] = [
   { mode: 'dark', label: 'Dark' },
 ];
 
+function workerLine(state: WorkerState, answered: number, error?: string): string {
+  switch (state) {
+    case 'waiting':
+      return `✓ Connected to the Pi, waiting for WhatsApp questions (${answered} answered since you opened the app)`;
+    case 'answering':
+      return '… Answering a WhatsApp question on this phone';
+    case 'offline':
+      return `✗ ${error ?? "Can't reach the Pi"} Trying again…`;
+    case 'auth_error':
+      return '✗ The Pi did not accept the Llama token. Check it above.';
+    default:
+      return 'Not connected yet. Phone mode needs the model ready and Verde open on screen.';
+  }
+}
+
 export function SettingsScreen() {
   const { settings, update, palette } = useSettings();
+  const brain = usePhoneBrain();
+  const [brainNote, setBrainNote] = useState<string | null>(null);
   const [address, setAddress] = useState(settings.piAddress);
   const [token, setToken] = useState(settings.llamaToken);
   const [showToken, setShowToken] = useState(false);
@@ -27,6 +48,29 @@ export function SettingsScreen() {
     setAddress(settings.piAddress);
     setToken(settings.llamaToken);
   }, [settings.piAddress, settings.llamaToken]);
+
+  // The Pi remembers which brain answers WhatsApp, so ask it and follow what it says.
+  useEffect(() => {
+    let stale = false;
+    getRelayMode(settings.piAddress, settings.llamaToken).then((r) => {
+      if (!stale && r && r.mode !== settings.whatsappBrain) update({ whatsappBrain: r.mode });
+    });
+    return () => {
+      stale = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.piAddress, settings.llamaToken]);
+
+  async function chooseBrain(mode: WhatsAppBrain) {
+    setBrainNote(null);
+    try {
+      await setRelayMode(cleanAddress(address), token.trim(), mode);
+      update({ whatsappBrain: mode, piAddress: cleanAddress(address), llamaToken: token.trim() });
+      setBrainNote(mode === 'phone' ? 'WhatsApp now sends its questions to this phone.' : 'WhatsApp now uses Llama 3.1 8B on the Pi.');
+    } catch (e) {
+      setBrainNote(`${e instanceof PiError ? e.message : 'Could not tell the Pi.'} WhatsApp keeps its current brain.`);
+    }
+  }
 
   function save() {
     update({ piAddress: cleanAddress(address), llamaToken: token.trim() });
@@ -86,13 +130,57 @@ export function SettingsScreen() {
               onPress={() => update({ engine: 'pi' })}
             />
             <Chip
-              label="📱 Built-in on phone"
+              label="📱 Llama 3.2 1B on phone"
+              selected={settings.engine === 'phone'}
+              onPress={() => update({ engine: 'phone' })}
+            />
+            <Chip
+              label="📱 Built-in answers"
               selected={settings.engine === 'builtin'}
               onPress={() => update({ engine: 'builtin' })}
             />
           </View>
           <Body muted style={{ marginTop: 10 }}>
-            Llama 3.1 8B on the Pi writes fuller answers but needs your Wi-Fi. Built-in answers work offline.
+            Llama 3.1 8B on the Pi writes fuller answers but needs your Wi-Fi. Llama 3.2 1B runs on this phone, offline.
+            Built-in answers are the checked facts as they are.
+          </Body>
+          {settings.engine === 'phone' && (
+            <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+              {describeLlm(brain.llm)}
+            </Text>
+          )}
+        </Card>
+
+        <Card>
+          <Text style={[styles.title, { color: palette.text }]}>WhatsApp answers with</Text>
+          <View style={styles.row}>
+            <Chip
+              label="🦙 Pi · Llama 3.1 8B"
+              selected={settings.whatsappBrain === 'pi'}
+              onPress={() => chooseBrain('pi')}
+            />
+            <Chip
+              label="📱 Phone · Llama 3.2 1B"
+              selected={settings.whatsappBrain === 'phone'}
+              onPress={() => chooseBrain('phone')}
+            />
+          </View>
+          {brainNote && (
+            <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+              {brainNote}
+            </Text>
+          )}
+          {settings.whatsappBrain === 'phone' && (
+            <>
+              <Text style={[styles.report, { color: palette.text }]}>{describeLlm(brain.llm)}</Text>
+              <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                {workerLine(brain.worker.state, brain.worker.answered, brain.worker.error)}
+              </Text>
+            </>
+          )}
+          <Body muted style={{ marginTop: 10 }}>
+            The Pi always receives the WhatsApp message and checks it is safe. In Phone mode it hands the question to this
+            app, so keep Verde open with the screen on. If the phone is off, WhatsApp gets the checked answer instead.
           </Body>
         </Card>
 
