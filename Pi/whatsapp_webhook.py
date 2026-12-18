@@ -1,0 +1,374 @@
+"""
+whatsapp_webhook.py - VERDE WhatsApp bot, port 8080 (SCRUM-18)
+
+A person sends the VERDE WhatsApp number a photo or a question and gets the bin back.
+
+  GET  /webhook   Meta checks the address once, when you save it in the Meta dashboard
+  POST /webhook   every incoming WhatsApp message (signed by Meta)
+  GET  /health    is the bot running
+
+How a message is handled
+  - Meta is answered with HTTP 200 straight away. The real reply is sent from a background
+    thread, because Llama takes about 18 seconds and Meta gives up on a slow webhook.
+  - Photo: downloaded from Meta, classified by the Pi classifier (port 5000), and the bin,
+    steps and warnings are sent back. If the model is unsure, the person is told so.
+  - Text: a safety check runs first (someone in danger gets support information, never
+    recycling advice). Then Llama 3.1 8B (port 5001) explains a CHECKED fact. With no checked
+    fact, or if Llama is busy or off, the built-in answer is sent instead.
+
+The webhook listens on 127.0.0.1 only. ngrok runs on the same Pi and passes Meta's calls in.
+
+Settings come from environment variables (see ~/.verde_whatsapp.env on the Pi). Nothing
+secret is ever written in this file, and message text is never written to the log.
+"""
+import hashlib
+import hmac
+import logging
+import os
+import re
+import threading
+from collections import OrderedDict
+
+import requests
+from flask import Flask, jsonify, request
+
+# --- settings -------------------------------------------------------------------------
+VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "")
+APP_SECRET = os.environ.get("WHATSAPP_APP_SECRET", "")
+ACCESS_TOKEN = os.environ.get("WHATSAPP_ACCESS_TOKEN", "")
+PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
+LLAMA_TOKEN = os.environ.get("VERDE_LLAMA_TOKEN", "")
+GRAPH_VERSION = os.environ.get("GRAPH_VERSION", "v23.0")
+GRAPH_BASE = os.environ.get("GRAPH_BASE", "https://graph.facebook.com").rstrip("/") + "/" + GRAPH_VERSION
+CLASSIFIER_URL = os.environ.get("CLASSIFIER_URL", "http://127.0.0.1:5000").rstrip("/")
+LLAMA_URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:5001").rstrip("/")
+PORT = int(os.environ.get("WHATSAPP_PORT", "8080"))
+# Optional: only answer these numbers (digits only, comma separated). Empty = anyone Meta allows.
+ALLOWED = {n.strip() for n in os.environ.get("WHATSAPP_ALLOWED_NUMBERS", "").split(",") if n.strip()}
+MAX_PHOTO_BYTES = 10 * 1024 * 1024
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("verde-whatsapp")
+
+app = Flask(__name__)
+llama_lock = threading.Lock()          # one Llama question at a time; others wait their turn
+_seen = OrderedDict()                  # message ids already handled (Meta retries a slow webhook)
+_seen_lock = threading.Lock()
+
+
+# --- Verde's checked recycling facts (same wording as the phone app) -------------------
+BINS = {
+    "recycling": "Mixed recycling bin",
+    "glass": "Glass recycling",
+    "food": "Food or garden bin",
+    "special": "Special collection point",
+    "textile": "Textile bank",
+    "general": "General waste",
+}
+
+CLASSES = {
+    "paper_card": ("Paper or cardboard", "recycling",
+                   "Remove tape and plastic parts and flatten boxes. Keep it clean and dry. Greasy or wet paper and card cannot be recycled."),
+    "plastic": ("Plastic", "recycling",
+                "Empty, rinse and put the lid back on. Soft plastic film and bags often need a supermarket drop-off point."),
+    "metal": ("Metal", "recycling",
+              "Empty and rinse cans and tins. Scrunch clean foil into a ball. Empty aerosols are usually accepted."),
+    "glass": ("Glass", "glass",
+              "Rinse bottles and jars and take the lids off. No drinking glasses, Pyrex or window glass."),
+    "food_garden": ("Food or garden waste", "food",
+                    "Scrape food into your food caddy, lined with a compostable bag, never plastic. Garden waste goes in the garden bin or compost. No soil, stones or plastic pots."),
+    "textile": ("Textile", "textile",
+                "Not for household recycling. Donate wearable items, or take worn-out fabric to a textile bank."),
+    "special": ("Batteries or electricals", "special",
+                "Never put batteries or electricals in any bin. Take batteries to a shop or council collection point, and electricals to a retailer take-back or your recycling centre."),
+    "general": ("General waste", "general",
+                "This cannot be recycled at home. Bag it and put it in your general waste bin."),
+}
+
+SPECIAL_ANSWERS = [
+    ({"battery", "batteries"},
+     "Never put batteries in a bin, they can start fires. Take them to a battery drop-off point; most supermarkets have one."),
+    ({"pizza"},
+     "Only the clean parts. Tear off the greasy bits for food or general waste, then recycle the clean lid."),
+    ({"coffee", "cup", "cups"},
+     "Most takeaway cups have a plastic lining, so they need a cup recycling point, not your home bin. The plastic lid can usually go in recycling."),
+    ({"crisp", "crisps", "wrapper", "wrappers"},
+     "Not in most household recycling. Many supermarkets have soft-plastic drop-off points instead."),
+    ({"phone", "charger", "cable", "cables", "electronics", "laptop"},
+     "Electronics and cables shouldn't go in any bin. Take them to a household recycling centre or an electrical drop-off point."),
+]
+
+CLASS_KEYWORDS = [
+    ("paper_card", {"cardboard", "box", "boxes", "carton", "paper", "newspaper", "magazine", "envelope", "envelopes"}),
+    ("plastic", {"plastic", "bottle", "bottles", "tub", "tubs", "tray", "trays"}),
+    ("metal", {"metal", "can", "cans", "tin", "tins", "foil", "aerosol"}),
+    ("glass", {"glass", "jar", "jars"}),
+    ("food_garden", {"food", "peel", "peels", "leftovers", "banana", "apple", "garden", "grass", "leaves",
+                     "plant", "plants", "branches"}),
+    ("textile", {"clothes", "textile", "textiles", "fabric", "shoes", "towel"}),
+]
+
+GREETINGS = {"hi", "hello", "hey"}
+ANSWER_HELLO = "Hello! Send me a photo of an item, or ask where something goes, and I'll tell you which bin it belongs in."
+ANSWER_UNKNOWN = "I'm not sure about that one. Send me a photo of it and I'll tell you which bin it belongs in."
+
+SAFETY_PHRASES = [
+    "want to die", "wanna die", "kill myself", "killing myself", "suicide", "suicidal",
+    "end my life", "end it all", "self harm", "self-harm", "harm myself", "hurt myself",
+    "don't want to live", "dont want to live", "no reason to live", "better off dead",
+]
+SAFETY_REPLY = (
+    "I'm really sorry you're feeling like this. I'm only a recycling assistant, but you deserve support "
+    "from a real person right now. In the UK you can call Samaritans free on 116 123 (any time, day or "
+    "night), text SHOUT to 85258, or call NHS 111 and choose the mental health option. If you are in "
+    "immediate danger, call 999."
+)
+
+
+def words(text):
+    return set(w for w in re.split(r"[^a-z]+", text.lower()) if w)
+
+
+def safety_reply(text):
+    t = text.lower().replace("\u2019", "'")
+    return SAFETY_REPLY if any(p in t for p in SAFETY_PHRASES) else None
+
+
+def describe_class(key):
+    label, bin_id, advice = CLASSES[key]
+    return f"{label} \u2192 {BINS[bin_id]}. {advice}"
+
+
+def fact_for(question):
+    """The checked fact for this question, or None if Verde has none."""
+    w = words(question)
+    for keys, answer in SPECIAL_ANSWERS:
+        if keys & w:
+            return answer
+    for key, keys in CLASS_KEYWORDS:
+        if keys & w:
+            return describe_class(key)
+    return None
+
+
+def built_in_answer(question):
+    fact = fact_for(question)
+    if fact:
+        return fact
+    return ANSWER_HELLO if GREETINGS & words(question) else ANSWER_UNKNOWN
+
+
+def class_from_label(label):
+    t = (label or "").strip().lower()
+    if "batter" in t or "electric" in t or "special" in t:
+        return "special"
+    if "food" in t or "garden" in t:
+        return "food_garden"
+    if "paper" in t or "card" in t:
+        return "paper_card"
+    if "plastic" in t:
+        return "plastic"
+    if "glass" in t:
+        return "glass"
+    if "metal" in t:
+        return "metal"
+    if "textile" in t or "cloth" in t or "fabric" in t:
+        return "textile"
+    return "general"
+
+
+# --- talking to the Pi servers ---------------------------------------------------------
+def photo_reply(result):
+    """Turn the classifier's JSON into a WhatsApp message."""
+    key = class_from_label(result.get("label"))
+    label, bin_id, advice = CLASSES[key]
+    confidence = result.get("confidence")
+    pct = f"{round(confidence * 100)}%" if isinstance(confidence, (int, float)) else None
+
+    if result.get("uncertain") is True:
+        return (
+            "I'm not very sure what this is"
+            + (f" (my best guess is {label}, {pct})" if pct else "")
+            + ".\n\nTry again with the item filling the photo, in good light. Or tell me what it is and "
+              "I'll tell you the bin."
+        )
+
+    bin_name = result.get("bin") or BINS[bin_id]
+    steps = [s for s in (result.get("steps") or []) if s] or [advice]
+    lines = [f"\u267b\ufe0f {label}" + (f" ({pct} sure)" if pct else ""), f"Put it in: {bin_name}", "", "What to do:"]
+    lines += [f"{i}. {s}" for i, s in enumerate(steps[:5], 1)]
+    warnings = [w for w in (result.get("warnings") or []) if w]
+    if warnings:
+        lines += ["", "Watch out:"] + [f"\u2022 {w}" for w in warnings[:3]]
+    why = result.get("why_it_matters")
+    if why:
+        lines += ["", why]
+    lines += ["", "Ask me a question about it, or send another photo."]
+    return "\n".join(lines)
+
+
+def ask_llama(question, fact):
+    """Llama's answer, or None if it is busy, off, or has nothing to say."""
+    if not LLAMA_TOKEN:
+        return None
+    with llama_lock:
+        try:
+            r = requests.post(
+                f"{LLAMA_URL}/ask",
+                headers={"X-Token": LLAMA_TOKEN},
+                json={"question": question, "fact": fact},
+                timeout=150,
+            )
+        except requests.RequestException:
+            log.warning("llama: not reachable")
+            return None
+    if r.status_code != 200:
+        log.warning("llama: HTTP %s", r.status_code)
+        return None
+    try:
+        data = r.json()
+    except ValueError:
+        return None
+    answer = (data.get("answer") or "").strip()
+    if not answer:
+        return None
+    return f"{answer}\n\n\U0001f999 Llama 3.1 8B, running on a Raspberry Pi"
+
+
+def answer_text(question):
+    danger = safety_reply(question)
+    if danger:
+        return danger
+    fact = fact_for(question)
+    if fact is None:
+        return built_in_answer(question)       # no checked fact: don't let Llama guess
+    return ask_llama(question, fact) or fact
+
+
+# --- talking to Meta -------------------------------------------------------------------
+def auth_headers():
+    return {"Authorization": f"Bearer {ACCESS_TOKEN}"}
+
+
+def send_text(to, body):
+    body = body[:4000]
+    try:
+        r = requests.post(
+            f"{GRAPH_BASE}/{PHONE_NUMBER_ID}/messages",
+            headers=auth_headers(),
+            json={"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": body}},
+            timeout=20,
+        )
+    except requests.RequestException:
+        log.error("send: could not reach Meta")
+        return False
+    if r.status_code >= 300:
+        log.error("send: Meta answered HTTP %s %s", r.status_code, r.text[:200])
+        return False
+    return True
+
+
+def download_photo(media_id):
+    """Photo bytes for a WhatsApp media id, or None."""
+    info = requests.get(f"{GRAPH_BASE}/{media_id}", headers=auth_headers(), timeout=20)
+    if info.status_code != 200:
+        log.error("media: lookup HTTP %s", info.status_code)
+        return None
+    url = info.json().get("url")
+    if not url:
+        return None
+    pic = requests.get(url, headers=auth_headers(), timeout=40)
+    if pic.status_code != 200 or not pic.content or len(pic.content) > MAX_PHOTO_BYTES:
+        log.error("media: download HTTP %s, %s bytes", pic.status_code, len(pic.content or b""))
+        return None
+    return pic.content
+
+
+def handle_message(msg):
+    mid, sender, kind = msg.get("id"), msg.get("from"), msg.get("type")
+    log.info("message %s type=%s", mid, kind)
+    try:
+        if kind == "text":
+            send_text(sender, answer_text((msg.get("text") or {}).get("body", "")))
+        elif kind == "image":
+            photo = download_photo((msg.get("image") or {}).get("id", ""))
+            if photo is None:
+                send_text(sender, "Sorry, I couldn't get that photo. Please try sending it again.")
+                return
+            try:
+                r = requests.post(f"{CLASSIFIER_URL}/classify", files={"image": ("photo.jpg", photo, "image/jpeg")}, timeout=60)
+            except requests.RequestException:
+                r = None
+            if r is None or r.status_code != 200:
+                send_text(sender, "Sorry, my camera brain is offline right now. Please try again in a minute.")
+                return
+            send_text(sender, photo_reply(r.json()))
+        else:
+            send_text(sender, "I can read text and photos. Send me a photo of an item, or ask where something goes.")
+    except Exception:  # never let one bad message stop the bot
+        log.exception("message %s failed", mid)
+        send_text(sender, "Sorry, something went wrong on my side. Please try again.")
+
+
+def already_seen(mid):
+    with _seen_lock:
+        if mid in _seen:
+            return True
+        _seen[mid] = True
+        while len(_seen) > 500:
+            _seen.popitem(last=False)
+        return False
+
+
+# --- web routes ------------------------------------------------------------------------
+def signature_ok(raw):
+    header = request.headers.get("X-Hub-Signature-256", "")
+    if not header.startswith("sha256=") or not APP_SECRET:
+        return False
+    expected = hmac.new(APP_SECRET.encode(), raw, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(header[len("sha256="):], expected)
+
+
+@app.get("/health")
+def health():
+    return jsonify(status="ok")
+
+
+@app.get("/webhook")
+def verify():
+    if request.args.get("hub.mode") == "subscribe" and hmac.compare_digest(
+        request.args.get("hub.verify_token", ""), VERIFY_TOKEN
+    ):
+        return request.args.get("hub.challenge", ""), 200
+    return "forbidden", 403
+
+
+@app.post("/webhook")
+def incoming():
+    raw = request.get_data()
+    if not signature_ok(raw):
+        log.warning("rejected a call with a missing or wrong signature")
+        return "forbidden", 403
+    data = request.get_json(silent=True) or {}
+    if data.get("object") == "whatsapp_business_account":
+        for entry in data.get("entry", []):
+            for change in entry.get("changes", []):
+                for msg in (change.get("value") or {}).get("messages", []) or []:
+                    mid = msg.get("id")
+                    if not mid or already_seen(mid):
+                        continue
+                    if ALLOWED and msg.get("from") not in ALLOWED:
+                        log.info("ignored a message from a number that is not allowed")
+                        continue
+                    threading.Thread(target=handle_message, args=(msg,), daemon=True).start()
+    return "ok", 200          # answer Meta at once; the reply goes out from the thread
+
+
+if __name__ == "__main__":
+    missing = [n for n, v in [("WHATSAPP_VERIFY_TOKEN", VERIFY_TOKEN), ("WHATSAPP_APP_SECRET", APP_SECRET),
+                              ("WHATSAPP_ACCESS_TOKEN", ACCESS_TOKEN), ("WHATSAPP_PHONE_NUMBER_ID", PHONE_NUMBER_ID)] if not v]
+    if missing:
+        raise SystemExit("Missing settings: " + ", ".join(missing) + ". Put them in ~/.verde_whatsapp.env")
+    if not LLAMA_TOKEN:
+        log.warning("VERDE_LLAMA_TOKEN is not set: questions will be answered from the built-in facts only")
+    app.run(host="127.0.0.1", port=PORT, threaded=True)
