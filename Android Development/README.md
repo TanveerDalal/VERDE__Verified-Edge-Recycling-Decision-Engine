@@ -72,10 +72,11 @@ VERDE 2.0 is a rebuild of the resident app with a cleaner design. It follows the
 
 - [x] Expo + TypeScript project created
 - [x] Rules ported from version 1: the 8 waste classes, UK bins, checked recycling facts, safety reply
-- [ ] Theme and saved settings
-- [ ] Settings screen with connection test
-- [ ] Scan and Result screens
-- [ ] Ask screen
+- [x] Theme (Light, Dark, System) and saved settings
+- [x] Settings screen with a connection test for the Pi classifier and Llama
+- [x] Scan screen (Pi camera, phone photo or gallery photo) and Result screen with the bin first
+- [x] Bottom tabs: Scan, Ask and Settings
+- [ ] Ask screen (the tab is a placeholder for now)
 
 The app is being built step by step, so the checklist above is the best guide to what works today.
 
