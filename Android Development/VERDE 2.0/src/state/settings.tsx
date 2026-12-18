@@ -1,5 +1,5 @@
 // App settings kept on the phone: where the Pi is, the Llama token, which Llama
-// answers in Ask, and the theme. Saved with AsyncStorage so they survive a restart.
+// answers in Ask, who answers WhatsApp, and the theme. Saved with AsyncStorage so they survive a restart.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -7,12 +7,14 @@ import { useColorScheme } from 'react-native';
 import { DARK, LIGHT, Palette } from '../theme/colors';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
-export type Engine = 'pi' | 'builtin';
+export type Engine = 'pi' | 'phone' | 'builtin';
+export type WhatsAppBrain = 'pi' | 'phone';
 
 export interface Settings {
   piAddress: string; // e.g. 10.230.101.96  (no http://, no port)
   llamaToken: string;
-  engine: Engine; // 'pi' = Llama 3.1 8B on the Pi, 'builtin' = checked answers on the phone
+  engine: Engine; // 'pi' = Llama 3.1 8B on the Pi, 'phone' = Llama 3.2 1B on this phone, 'builtin' = checked answers
+  whatsappBrain: WhatsAppBrain; // who answers WhatsApp: the Pi (Llama 3.1 8B) or this phone (Llama 3.2 1B)
   themeMode: ThemeMode;
 }
 
@@ -20,6 +22,7 @@ const DEFAULTS: Settings = {
   piAddress: '',
   llamaToken: '',
   engine: 'pi',
+  whatsappBrain: 'pi',
   themeMode: 'system',
 };
 

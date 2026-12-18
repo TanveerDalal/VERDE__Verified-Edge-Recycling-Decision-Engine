@@ -2,6 +2,7 @@
   "expo": {
     "name": "Verde",
     "slug": "verde-app",
+    "scheme": "verde",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,7 +13,9 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Verde uses the camera to photograph the item you want to recycle.",
         "NSPhotoLibraryUsageDescription": "Verde can classify a photo you choose from your library.",
-        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
@@ -23,7 +26,10 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["CAMERA"],
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
@@ -37,12 +43,22 @@
       [
         "expo-build-properties",
         {
-          "android": { "usesCleartextTraffic": true }
+          "android": {
+            "usesCleartextTraffic": true,
+            "minSdkVersion": 26
+          }
         }
-      ]
+      ],
+      "react-native-blob-util"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "72245f58-34e4-43f8-a844-9a8846ed5699"
+      }
+    },
+    "owner": "heroxjohnyt"
   }
 }
