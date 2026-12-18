@@ -1,0 +1,58 @@
+// The Pi classifier server (Flask, port 5000): GET /health, POST /scan, POST /classify.
+
+import { fetchJson, PiError } from './http';
+
+export interface ScanResult {
+  label?: string | null; // e.g. "Plastic"
+  confidence?: number | null; // 0..1
+  uncertain?: boolean | null; // true when the model isn't sure
+  bin?: string | null;
+  steps?: string[] | null;
+  warnings?: string[] | null;
+  why_it_matters?: string | null;
+  probabilities?: Record<string, number> | null; // all 8 classes
+  timings_ms?: Record<string, number> | null;
+}
+
+export interface ScanOutcome {
+  result: ScanResult;
+  roundTripMs: number;
+}
+
+const CLASSIFIER_PORT = 5000;
+
+function base(address: string): string {
+  if (!address) throw new PiError('Set the Pi address in Settings first.', 'not_set');
+  return `http://${address}:${CLASSIFIER_PORT}`;
+}
+
+/** True if the Pi answers /health with status "ok". */
+export async function isPiOnline(address: string): Promise<boolean> {
+  try {
+    const h = await fetchJson<{ status?: string }>(`${base(address)}/health`, { method: 'GET', timeoutMs: 4000 });
+    return h.status === 'ok';
+  } catch {
+    return false;
+  }
+}
+
+/** Ask the Pi to take a photo with its own camera and classify it. */
+export async function scanWithPiCamera(address: string): Promise<ScanOutcome> {
+  const start = Date.now();
+  const result = await fetchJson<ScanResult>(`${base(address)}/scan`, { method: 'POST', timeoutMs: 30000 });
+  return { result, roundTripMs: Date.now() - start };
+}
+
+/** Send a photo from the phone to the Pi and classify it there. */
+export async function classifyPhoto(address: string, photoUri: string): Promise<ScanOutcome> {
+  const form = new FormData();
+  // React Native's FormData takes a { uri, name, type } object for files.
+  form.append('image', { uri: photoUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  const start = Date.now();
+  const result = await fetchJson<ScanResult>(`${base(address)}/classify`, {
+    method: 'POST',
+    body: form,
+    timeoutMs: 30000,
+  });
+  return { result, roundTripMs: Date.now() - start };
+}
