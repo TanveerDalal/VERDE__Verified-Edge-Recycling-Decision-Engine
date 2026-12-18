@@ -1,5 +1,5 @@
 """
-whatsapp_webhook.py - VERDE WhatsApp bot, port 8080 (SCRUM-18)
+whatsapp_webhook.py - VERDE WhatsApp bot, ports 8080 and 8081 (SCRUM-18, SCRUM-19)
 
 A person sends the VERDE WhatsApp number a photo or a question and gets the bin back.
 
@@ -16,7 +16,20 @@ How a message is handled
     recycling advice). Then Llama 3.1 8B (port 5001) explains a CHECKED fact. With no checked
     fact, or if Llama is busy or off, the built-in answer is sent instead.
 
-The webhook listens on 127.0.0.1 only. ngrok runs on the same Pi and passes Meta's calls in.
+Two brains, chosen in the VERDE app (Settings) and remembered across restarts
+  - pi:    Llama 3.1 8B on this Pi explains the checked fact (the default).
+  - phone: the question is handed to the VERDE app, which answers with Llama 3.2 1B running
+           on the phone. If the phone is off or does not answer in time, the checked fact is
+           sent with a short note. Safety checks and photos always run here on the Pi.
+
+Two listeners
+  - 127.0.0.1:8080  /webhook and /health. ngrok passes Meta's calls in here. This is the only
+                    port that is ever on the internet.
+  - 0.0.0.0:8081    the phone relay, on the home network only, every call needs the Llama token:
+        GET  /phone/mode            current mode and whether the phone is connected
+        PUT  /phone/mode            {"mode": "pi" | "phone"}
+        GET  /phone/next?wait=25    the app waits here for the next question (long poll)
+        POST /phone/reply           {"id": ..., "answer": ...} the app's answer
 
 Settings come from environment variables (see ~/.verde_whatsapp.env on the Pi). Nothing
 secret is ever written in this file, and message text is never written to the log.
@@ -25,8 +38,11 @@ import hashlib
 import hmac
 import logging
 import os
+import queue
 import re
 import threading
+import time
+import uuid
 from collections import OrderedDict
 
 import requests
@@ -46,6 +62,13 @@ PORT = int(os.environ.get("WHATSAPP_PORT", "8080"))
 # Optional: only answer these numbers (digits only, comma separated). Empty = anyone Meta allows.
 ALLOWED = {n.strip() for n in os.environ.get("WHATSAPP_ALLOWED_NUMBERS", "").split(",") if n.strip()}
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
+# Phone relay (SCRUM-19)
+PHONE_HOST = os.environ.get("WHATSAPP_PHONE_HOST", "0.0.0.0")
+PHONE_PORT = int(os.environ.get("WHATSAPP_PHONE_PORT", "8081"))
+PHONE_WAIT = float(os.environ.get("WHATSAPP_PHONE_WAIT", "90"))                    # seconds to wait for the phone's answer
+PHONE_ONLINE_WINDOW = float(os.environ.get("WHATSAPP_PHONE_ONLINE_WINDOW", "60"))  # phone counts as connected if seen this recently
+MODE_FILE = os.path.expanduser(os.environ.get("WHATSAPP_MODE_FILE", "~/.verde_whatsapp_mode"))
+MODES = ("pi", "phone")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("verde-whatsapp")
@@ -54,6 +77,13 @@ app = Flask(__name__)
 llama_lock = threading.Lock()          # one Llama question at a time; others wait their turn
 _seen = OrderedDict()                  # message ids already handled (Meta retries a slow webhook)
 _seen_lock = threading.Lock()
+
+phone_app = Flask("verde-phone-relay")  # second listener: home network only, token protected
+_mode_lock = threading.Lock()
+_phone_jobs = queue.Queue()            # questions waiting for the phone
+_phone_pending = {}                    # job id -> {"event": Event, "answer": str | None}
+_phone_lock = threading.Lock()
+_phone_last_seen = float("-inf")       # last time the phone's app talked to the relay
 
 
 # --- Verde's checked recycling facts (same wording as the phone app) -------------------
@@ -235,6 +265,67 @@ def ask_llama(question, fact):
     return f"{answer}\n\n\U0001f999 Llama 3.1 8B, running on a Raspberry Pi"
 
 
+# --- which brain answers ------------------------------------------------------------------
+def load_mode():
+    try:
+        with open(MODE_FILE, encoding="utf-8") as f:
+            mode = f.read().strip()
+    except OSError:
+        return "pi"
+    return mode if mode in MODES else "pi"
+
+
+_mode = load_mode()
+
+
+def get_mode():
+    with _mode_lock:
+        return _mode
+
+
+def set_mode(mode):
+    global _mode
+    if mode not in MODES:
+        raise ValueError("mode must be 'pi' or 'phone'")
+    with _mode_lock:
+        _mode = mode
+        try:
+            with open(MODE_FILE, "w", encoding="utf-8") as f:
+                f.write(mode)
+        except OSError:
+            log.warning("could not save the mode file; the mode will reset to pi after a restart")
+
+
+def phone_online():
+    return time.monotonic() - _phone_last_seen < PHONE_ONLINE_WINDOW
+
+
+def ask_phone(question, fact):
+    """The phone's Llama 3.2 1B answer, or None if the phone is not connected or too slow."""
+    if not phone_online():
+        log.warning("phone mode: the phone is not connected")
+        return None
+    job_id = uuid.uuid4().hex
+    slot = {"event": threading.Event(), "answer": None}
+    with _phone_lock:
+        _phone_pending[job_id] = slot
+    _phone_jobs.put({"id": job_id, "question": question, "fact": fact})
+    got = slot["event"].wait(PHONE_WAIT)
+    with _phone_lock:
+        _phone_pending.pop(job_id, None)         # a late reply or an old job is then ignored
+    answer = (slot["answer"] or "").strip() if got else ""
+    if not answer:
+        log.warning("phone mode: no answer from the phone")
+        return None
+    return f"{answer}\n\n\U0001f4f1 Llama 3.2 1B, running on your phone"
+
+
+PHONE_OFFLINE_NOTE = (
+    "\U0001f4f1 Phone mode is on, but your phone didn't answer. "
+    "Open the VERDE app and keep it on screen. This is the checked answer."
+)
+
+
 def answer_text(question):
     danger = safety_reply(question)
     if danger:
@@ -242,6 +333,8 @@ def answer_text(question):
     fact = fact_for(question)
     if fact is None:
         return built_in_answer(question)       # no checked fact: don't let Llama guess
+    if get_mode() == "phone":
+        return ask_phone(question, fact) or f"{fact}\n\n{PHONE_OFFLINE_NOTE}"
     return ask_llama(question, fact) or fact
 
 
@@ -337,7 +430,7 @@ def health():
 @app.get("/webhook")
 def verify():
     if request.args.get("hub.mode") == "subscribe" and hmac.compare_digest(
-        request.args.get("hub.verify_token", ""), VERIFY_TOKEN
+        request.args.get("hub.verify_token", "").encode(), VERIFY_TOKEN.encode()
     ):
         return request.args.get("hub.challenge", ""), 200
     return "forbidden", 403
@@ -364,11 +457,85 @@ def incoming():
     return "ok", 200          # answer Meta at once; the reply goes out from the thread
 
 
+# --- phone relay (home network only) ------------------------------------------------------
+def phone_token_ok():
+    sent = request.headers.get("X-Token", "")
+    return bool(LLAMA_TOKEN) and hmac.compare_digest(sent.encode(), LLAMA_TOKEN.encode())
+
+
+def mark_phone_seen():
+    global _phone_last_seen
+    _phone_last_seen = time.monotonic()
+
+
+@phone_app.before_request
+def phone_guard():
+    if not phone_token_ok():
+        return "forbidden", 403
+    return None
+
+
+@phone_app.get("/phone/mode")
+def phone_mode_get():
+    return jsonify(mode=get_mode(), phone_online=phone_online())
+
+
+@phone_app.put("/phone/mode")
+def phone_mode_put():
+    mode = (request.get_json(silent=True) or {}).get("mode")
+    try:
+        set_mode(mode)
+    except ValueError:
+        return jsonify(error="mode must be 'pi' or 'phone'"), 400
+    log.info("mode is now %s", mode)
+    return jsonify(mode=get_mode(), phone_online=phone_online())
+
+
+@phone_app.get("/phone/next")
+def phone_next():
+    """The app waits here. A question arrives as soon as someone sends one on WhatsApp."""
+    try:
+        wait = min(max(float(request.args.get("wait", "25")), 0.0), 30.0)
+    except ValueError:
+        wait = 25.0
+    mark_phone_seen()
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            job = _phone_jobs.get(timeout=max(deadline - time.monotonic(), 0.0))
+        except queue.Empty:
+            return "", 204
+        with _phone_lock:
+            live = job["id"] in _phone_pending       # skip a question that already timed out
+        if live:
+            mark_phone_seen()
+            return jsonify(job)
+
+
+@phone_app.post("/phone/reply")
+def phone_reply():
+    data = request.get_json(silent=True) or {}
+    answer = str(data.get("answer") or "").strip()[:2000]
+    mark_phone_seen()
+    with _phone_lock:
+        slot = _phone_pending.get(data.get("id"))
+    if slot is None:
+        return jsonify(error="unknown or expired id"), 404
+    slot["answer"] = answer
+    slot["event"].set()
+    return jsonify(ok=True)
+
+
 if __name__ == "__main__":
     missing = [n for n, v in [("WHATSAPP_VERIFY_TOKEN", VERIFY_TOKEN), ("WHATSAPP_APP_SECRET", APP_SECRET),
                               ("WHATSAPP_ACCESS_TOKEN", ACCESS_TOKEN), ("WHATSAPP_PHONE_NUMBER_ID", PHONE_NUMBER_ID)] if not v]
     if missing:
         raise SystemExit("Missing settings: " + ", ".join(missing) + ". Put them in ~/.verde_whatsapp.env")
     if not LLAMA_TOKEN:
-        log.warning("VERDE_LLAMA_TOKEN is not set: questions will be answered from the built-in facts only")
+        log.warning("VERDE_LLAMA_TOKEN is not set: Pi Llama is off and the phone relay will refuse every call")
+    threading.Thread(
+        target=lambda: phone_app.run(host=PHONE_HOST, port=PHONE_PORT, threaded=True, use_reloader=False),
+        daemon=True,
+    ).start()
+    log.info("mode: %s. Phone relay on %s:%s (home network, token needed)", get_mode(), PHONE_HOST, PHONE_PORT)
     app.run(host="127.0.0.1", port=PORT, threaded=True)
