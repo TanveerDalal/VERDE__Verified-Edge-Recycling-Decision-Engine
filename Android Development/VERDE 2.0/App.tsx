@@ -1,20 +1,56 @@
 import { StatusBar } from 'expo-status-bar';
-import { ScrollView, Text } from 'react-native';
-import { cleanAddress } from './src/logic/address';
-import { builtInAnswer } from './src/logic/knowledge';
-import { safetyReply } from './src/logic/safety';
-import { classFromLabel } from './src/logic/waste';
+import { Pressable, Text, View } from 'react-native';
+import { SettingsProvider, ThemeMode, useSettings } from './src/state/settings';
+import { binColour } from './src/theme/colors';
+
+function ThemeTest() {
+  const { settings, palette, update, loaded } = useSettings();
+  if (!loaded) return null;
+
+  const modes: ThemeMode[] = ['system', 'light', 'dark'];
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.bg, padding: 24, paddingTop: 90, gap: 16 }}>
+      <StatusBar style={palette.isDark ? 'light' : 'dark'} />
+      <Text style={{ color: palette.text, fontSize: 24, fontWeight: '800' }}>Step 3 check</Text>
+      <Text style={{ color: palette.textMuted }}>
+        Theme setting: {settings.themeMode} (showing {palette.isDark ? 'dark' : 'light'})
+      </Text>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {modes.map((m) => (
+          <Pressable
+            key={m}
+            onPress={() => update({ themeMode: m })}
+            style={{
+              paddingVertical: 12,
+              paddingHorizontal: 18,
+              borderRadius: 20,
+              borderWidth: 1,
+              borderColor: settings.themeMode === m ? palette.accent : palette.border,
+              backgroundColor: settings.themeMode === m ? palette.accentSoft : palette.surfaceAlt,
+            }}
+          >
+            <Text style={{ color: palette.text, fontWeight: '700' }}>{m}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={{ backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1, borderRadius: 20, padding: 16, gap: 10 }}>
+        <Text style={{ color: palette.text, fontWeight: '700' }}>Bin colours</Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {(['recycling', 'glass', 'food', 'special', 'textile', 'general'] as const).map((b) => (
+            <View key={b} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: binColour(b, palette) }} />
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
 
 export default function App() {
-  const cls = classFromLabel('Batteries or electricals');
   return (
-    <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 80, gap: 16 }}>
-      <Text style={{ fontWeight: '800', fontSize: 18 }}>Step 2 check</Text>
-      <Text>Pi label → bin: {cls.label} → {cls.bin.label}</Text>
-      <Text>Pizza box: {builtInAnswer('Where does a pizza box go?')}</Text>
-      <Text>Safety: {safetyReply('I want to die') ? 'caught ✓' : 'missed ✗'}</Text>
-      <Text>Address: {cleanAddress('http://10.230.101.96:5000/')}</Text>
-      <StatusBar style="auto" />
-    </ScrollView>
+    <SettingsProvider>
+      <ThemeTest />
+    </SettingsProvider>
   );
 }
