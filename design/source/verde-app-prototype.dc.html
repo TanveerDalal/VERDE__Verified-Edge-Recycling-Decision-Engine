@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VERDE app prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F7A4D}a:hover{color:#155C39}
+button{font-family:inherit;cursor:pointer}
+@keyframes verdeWave{from{transform:scaleY(0.45)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion: reduce){.vw{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.text}}; font-family: 'Inter', system-ui, sans-serif">
+
+<!-- HOME -->
+<sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 770px; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div>
+<div style="font-size: 14px; color: {{t.muted}}; display: flex; align-items: center; gap: 4px">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Cambridge</div>
+<h1 style="margin: 2px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">Good evening</h1>
+</div>
+<div style="display: flex; gap: 8px">
+<button onClick="{{go.bin}}" aria-label="My home bin" style="width: 48px; height: 48px; border-radius: 24px; border: 1px solid {{t.line}}; background: {{t.surface}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 11h10l1-11"/><circle cx="9" cy="20.5" r="1.5"/><circle cx="15" cy="20.5" r="1.5"/></svg></button>
+<button onClick="{{go.voice}}" aria-label="Talk to VERDE" style="width: 48px; height: 48px; border-radius: 24px; border: 1px solid {{t.line}}; background: {{t.surface}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+</div>
+</div>
+
+<button onClick="{{go.lens}}" style="border: none; text-align: left; border-radius: 26px; background: {{t.accent}}; color: {{t.onAccent}}; padding: 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px">
+<span style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700">Scan an item</span>
+<span style="font-size: 15px; line-height: 1.4">Point your camera at anything you want to throw away.</span>
+</span>
+<span style="width: 64px; height: 64px; flex: none; border-radius: 32px; background: {{t.soft}}; display: flex; align-items: center; justify-content: center">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+</button>
+
+<button onClick="{{go.days}}" style="text-align: left; border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; color: {{t.text}}; padding: 16px 18px; display: flex; align-items: center; gap: 14px">
+<span style="width: 48px; height: 48px; flex: none; border-radius: 14px; background: #2F6FD6; display: flex; align-items: center; justify-content: center">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 13px; font-weight: 600; color: {{t.muted}}; text-transform: uppercase; letter-spacing: 0.6px">Tomorrow</span>
+<span style="font-size: 17px; font-weight: 700">Blue bin goes out</span>
+<span style="font-size: 14px; color: {{t.muted}}">Black bin next week</span>
+</span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.muted}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+</button>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<button onClick="{{go.me}}" style="text-align: left; border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; color: {{t.text}}; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="92 percent sorted correctly"><circle cx="32" cy="32" r="26" fill="none" stroke="{{t.track}}" stroke-width="8"/><circle cx="32" cy="32" r="26" fill="none" stroke="{{t.accent}}" stroke-width="8" stroke-linecap="round" stroke-dasharray="150 164" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="15" font-weight="700" fill="{{t.text}}" font-family="Inter, sans-serif">92%</text></svg>
+<span style="font-size: 14px; font-weight: 600; line-height: 1.3">Sorted right this month</span>
+</button>
+<button onClick="{{go.me}}" style="text-align: left; border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; color: {{t.text}}; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 700; color: {{t.accentText}}">12</span>
+<span style="font-size: 14px; font-weight: 600">day streak</span>
+<span style="margin-top: auto; width: 100%; display: flex; gap: 4px" aria-hidden="true">
+<span style="flex: 1; height: 8px; border-radius: 4px; background: {{t.accent}}"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: {{t.accent}}"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: {{t.accent}}"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: {{t.accent}}"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: {{t.accent}}"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: {{t.accent}}"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: {{t.track}}"></span>
+</span>
+<span style="font-size: 13px; color: {{t.muted}}">3.4 kg kept from landfill</span>
+</button>
+</div>
+
+<button onClick="{{go.map}}" style="text-align: left; padding: 0; border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; color: {{t.text}}; overflow: hidden; display: flex; flex-direction: column">
+<span style="position: relative; display: block; width: 100%; height: 92px; background: {{t.map}}">
+<svg width="350" height="92" viewBox="0 0 350 92" aria-hidden="true" style="position: absolute; left: 0; top: 0"><path d="M0 68 L120 50 L350 62" stroke="{{t.road}}" stroke-width="10" fill="none"/><path d="M90 0 L130 92" stroke="{{t.road}}" stroke-width="8" fill="none"/><path d="M230 0 L250 92" stroke="{{t.road}}" stroke-width="6" fill="none"/><path d="M60 62 C110 38 170 28 240 26" stroke="{{t.accent}}" stroke-width="4" stroke-dasharray="2 7" stroke-linecap="round" fill="none"/><circle cx="60" cy="62" r="8" fill="#2F6FD6" stroke="#FFFFFF" stroke-width="3"/><circle cx="240" cy="22" r="10" fill="{{t.accent}}" stroke="#FFFFFF" stroke-width="3"/></svg>
+</span>
+<span style="width: 100%; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px">
+<span style="display: flex; flex-direction: column">
+<span style="font-size: 16px; font-weight: 700">Nearest recycling point</span>
+<span style="font-size: 14px; color: {{t.muted}}">350 m · 4 min walk</span>
+</span>
+<span style="padding: 10px 14px; border-radius: 12px; background: {{t.chip}}; color: {{t.accentText}}; font-size: 14px; font-weight: 700">Go</span>
+</span>
+</button>
+</div>
+</sc-if>
+
+<!-- LIVE LENS -->
+<sc-if value="{{isLens}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; background: #101512">
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 540px; background: #1B211D">
+<div style="position: absolute; left: 0; top: 300px; width: 390px; height: 240px; background: #2A2620"></div>
+<div style="position: absolute; left: 40px; top: 190px; width: 150px; height: 150px; border-radius: 10px; background: #B8946A"></div>
+<div style="position: absolute; left: 40px; top: 190px; width: 150px; height: 26px; border-radius: 10px 10px 0 0; background: #A07D55"></div>
+<div style="position: absolute; left: 70px; top: 248px; width: 90px; height: 46px; border-radius: 23px; background: #8A6A3F"></div>
+<div style="position: absolute; left: 230px; top: 160px; width: 62px; height: 120px; border-radius: 12px; background: #C9CFD3"></div>
+<div style="position: absolute; left: 230px; top: 196px; width: 62px; height: 40px; background: #C0392B"></div>
+<div style="position: absolute; left: 54px; top: 396px; width: 80px; height: 12px; border-radius: 6px; background: #E8E4DC; transform: rotate(-12deg)"></div>
+<div style="position: absolute; left: 214px; top: 330px; width: 64px; height: 44px; border-radius: 10px 10px 16px 16px; background: #EDE6D6"></div>
+<div style="position: absolute; left: 32px; top: 182px; width: 166px; height: 166px; border: 2.5px solid #5B9BFF; border-radius: 14px"></div>
+<div style="position: absolute; left: 32px; top: 150px; padding: 6px 10px; border-radius: 10px; background: #2F6FD6; color: #FFFFFF; font-size: 13px; font-weight: 600">Box → Blue bin</div>
+<div style="position: absolute; left: 222px; top: 152px; width: 78px; height: 136px; border: 2.5px solid #5B9BFF; border-radius: 14px"></div>
+<div style="position: absolute; left: 236px; top: 120px; padding: 6px 10px; border-radius: 10px; background: #2F6FD6; color: #FFFFFF; font-size: 13px; font-weight: 600">Can → Blue bin</div>
+<div style="position: absolute; left: 40px; top: 376px; width: 108px; height: 50px; border: 2.5px solid #FFFFFF; border-radius: 12px"></div>
+<div style="position: absolute; left: 40px; top: 436px; padding: 6px 10px; border-radius: 10px; background: #1E1E1E; border: 1.5px solid #FFFFFF; color: #FFFFFF; font-size: 13px; font-weight: 600; white-space: nowrap">Fork → Black bin</div>
+<div style="position: absolute; left: 206px; top: 322px; width: 80px; height: 60px; border: 2.5px solid #5FD08E; border-radius: 12px"></div>
+<div style="position: absolute; left: 190px; top: 392px; padding: 6px 10px; border-radius: 10px; background: #2E8B57; color: #FFFFFF; font-size: 13px; font-weight: 600; white-space: nowrap">Leftovers → Green bin</div>
+<div style="position: absolute; left: 16px; top: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between">
+<button onClick="{{go.home}}" aria-label="Close camera" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: rgba(0,0,0,0.45); color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+<div style="padding: 10px 16px; border-radius: 999px; background: rgba(0,0,0,0.55); color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #5FD08E"></span>4 items found</div>
+<div style="width: 44px"></div>
+</div>
+</div>
+<div style="position: absolute; left: 0; top: 500px; width: 390px; height: 344px; box-sizing: border-box; background: {{t.surface}}; color: {{t.text}}; border-radius: 28px 28px 0 0; padding: 12px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: {{t.line}}"></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700">4 items, 3 bins</h1>
+<span style="font-size: 14px; color: {{t.muted}}">Tap a bin for tips</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button onClick="{{go.result}}" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: none; border-radius: 14px; background: {{t.row}}; color: {{t.text}}; text-align: left">
+<span style="width: 28px; height: 28px; border-radius: 8px; background: #2F6FD6; flex: none"></span>
+<span style="font-size: 16px; font-weight: 600; flex: 1">Blue bin</span><span style="font-size: 15px; color: {{t.muted}}">Box, can</span></button>
+<button onClick="{{go.result}}" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: none; border-radius: 14px; background: {{t.row}}; color: {{t.text}}; text-align: left">
+<span style="width: 28px; height: 28px; border-radius: 8px; background: #2E8B57; flex: none"></span>
+<span style="font-size: 16px; font-weight: 600; flex: 1">Green bin</span><span style="font-size: 15px; color: {{t.muted}}">Leftovers</span></button>
+<button onClick="{{go.result}}" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: none; border-radius: 14px; background: {{t.row}}; color: {{t.text}}; text-align: left">
+<span style="width: 28px; height: 28px; border-radius: 8px; background: #1E1E1E; border: 1.5px solid {{t.binEdge}}; box-sizing: border-box; flex: none"></span>
+<span style="font-size: 16px; font-weight: 600; flex: 1">Black bin</span><span style="font-size: 15px; color: {{t.muted}}">Fork</span></button>
+</div>
+<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between">
+<button onClick="{{go.voice}}" style="width: 56px; height: 56px; border-radius: 28px; border: none; background: {{t.row}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center" aria-label="Ask by voice">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button onClick="{{go.result}}" aria-label="Take photo" style="width: 76px; height: 76px; border-radius: 38px; border: 4px solid {{t.text}}; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0">
+<span style="width: 58px; height: 58px; border-radius: 29px; background: {{t.accent}}"></span></button>
+<button onClick="{{go.map}}" style="width: 56px; height: 56px; border-radius: 28px; border: none; background: {{t.row}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center" aria-label="Find nearest bins">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<!-- RESULT -->
+<sc-if value="{{isResult}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; display: flex; flex-direction: column">
+<div style="background: {{t.band}}; color: #FFFFFF; padding: 20px 24px 28px; border-radius: 0 0 32px 32px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<button onClick="{{go.lens}}" aria-label="Back to camera" style="width: 44px; height: 44px; margin-left: -8px; border: none; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<span style="padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,0.18); font-size: 14px; font-weight: 600">94% sure</span>
+</div>
+<div style="display: flex; align-items: center; gap: 14px">
+<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/></svg>
+<div style="font-size: 20px; font-weight: 600; line-height: 1.3">Cardboard box<br><span style="font-weight: 400">goes in the</span></div>
+</div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 60px; font-weight: 700; line-height: 1; letter-spacing: -1px">BLUE BIN</h1>
+<div style="font-size: 19px; font-weight: 600">Mixed recycling</div>
+</div>
+<div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 16px; background: {{t.tipBg}}; font-size: 16px; font-weight: 500; line-height: 1.4">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>
+Flatten it so it fits, and keep it dry.</div>
+<sc-if value="{{speaking}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 16px; border: 2px solid {{t.accent}}; color: {{t.accentText}}; font-size: 15px; font-weight: 700">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>Reading the answer aloud…</div>
+</sc-if>
+<button onClick="{{toggleSpeak}}" style="height: 60px; border-radius: 18px; border: none; background: {{t.text}}; color: {{t.bg}}; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 12px">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>{{speakLabel}}</button>
+<button onClick="{{go.map}}" style="height: 60px; border-radius: 18px; border: 2px solid {{t.text}}; background: transparent; color: {{t.text}}; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 12px">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Find nearest blue bin</button>
+<button onClick="{{go.voice}}" style="height: 60px; border-radius: 18px; border: 2px solid {{t.text}}; background: transparent; color: {{t.text}}; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 12px">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask VERDE</button>
+</div>
+</div>
+</sc-if>
+
+<!-- MAP -->
+<sc-if value="{{isMap}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 770px; background: {{t.map}}">
+<svg width="390" height="770" viewBox="0 0 390 770" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+<rect x="250" y="120" width="140" height="160" rx="20" fill="{{t.park}}"/>
+<rect x="0" y="470" width="120" height="120" rx="20" fill="{{t.park}}"/>
+<path d="M0 360 L180 330 L390 350" stroke="{{t.road}}" stroke-width="18" fill="none"/>
+<path d="M150 0 L210 770" stroke="{{t.road}}" stroke-width="14" fill="none"/>
+<path d="M0 180 L390 220" stroke="{{t.road}}" stroke-width="10" fill="none"/>
+<path d="M300 0 L330 770" stroke="{{t.road}}" stroke-width="10" fill="none"/>
+<path d="M0 560 L390 520" stroke="{{t.road}}" stroke-width="10" fill="none"/>
+<path d="M90 470 L190 450 L186 340 L316 352 L322 214" stroke="{{t.accent}}" stroke-width="6" stroke-dasharray="2 10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="90" cy="470" r="22" fill="#2F6FD6" opacity="0.18"/>
+<circle cx="90" cy="470" r="10" fill="#2F6FD6" stroke="#FFFFFF" stroke-width="3"/>
+<circle cx="322" cy="208" r="16" fill="{{t.accent}}" stroke="#FFFFFF" stroke-width="4"/>
+<circle cx="60" cy="250" r="11" fill="#2F6FD6" stroke="#FFFFFF" stroke-width="3"/>
+<circle cx="250" cy="600" r="11" fill="#7A4FC9" stroke="#FFFFFF" stroke-width="3"/>
+<circle cx="350" cy="430" r="11" fill="#C2410C" stroke="#FFFFFF" stroke-width="3"/>
+</svg>
+<div style="position: absolute; left: 16px; top: 16px; right: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="height: 48px; border-radius: 16px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 16px; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.08)">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Bins near you</div>
+<div style="display: flex; gap: 8px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+<button onClick="{{f.pick}}" style="height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid {{f.border}}; background: {{f.bg}}; color: {{f.fg}}; font-size: 14px; font-weight: 600">{{f.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="position: absolute; left: 16px; right: 16px; bottom: 16px; border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12)">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 44px; height: 44px; flex: none; border-radius: 14px; background: {{t.accent}}; display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{t.onAccent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>
+<span style="display: flex; flex-direction: column; flex: 1">
+<span style="font-size: 18px; font-weight: 700">Recycling point</span>
+<span style="font-size: 14px; color: {{t.muted}}">Blue bin items · 350 m · 4 min walk</span>
+</span>
+</div>
+<div style="font-size: 13px; color: {{t.muted}}">Shortest walking route, worked out on your phone</div>
+<button style="height: 52px; border-radius: 16px; border: none; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg>Start walking</button>
+</div>
+</div>
+</sc-if>
+
+<!-- VOICE -->
+<sc-if value="{{isVoice}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; box-sizing: border-box; padding: 20px 20px 28px; display: flex; flex-direction: column; gap: 16px; background: {{t.vbg}}">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<button onClick="{{go.home}}" aria-label="Close voice" style="width: 44px; height: 44px; margin-left: -8px; border: none; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700">VERDE Voice</span>
+<div style="width: 44px"></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="align-self: flex-end; max-width: 270px; padding: 14px 16px; border-radius: 22px 22px 6px 22px; background: {{t.text}}; color: {{t.vbg}}; font-size: 19px; font-weight: 600; line-height: 1.35">Where does a glass jar go?</div>
+<div style="align-self: flex-start; max-width: 310px; padding: 16px 18px; border-radius: 22px 22px 22px 6px; background: {{t.bot}}; font-size: 20px; line-height: 1.4; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: {{t.muted}}"><span style="width: 22px; height: 22px; border-radius: 6px; background: #2F6FD6"></span>Blue bin</div>
+<div>Glass jars go in the <strong>blue bin</strong>. Give it a quick rinse first.</div>
+</div>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 18px">
+<div style="display: flex; align-items: center; gap: 6px; height: 56px" aria-hidden="true">
+<span class="vw" style="width: 6px; height: 22px; border-radius: 3px; background: {{t.vaccent}}; animation: verdeWave 0.9s ease-in-out infinite alternate"></span>
+<span class="vw" style="width: 6px; height: 40px; border-radius: 3px; background: {{t.vaccent}}; animation: verdeWave 0.7s ease-in-out infinite alternate"></span>
+<span class="vw" style="width: 6px; height: 56px; border-radius: 3px; background: {{t.vaccent}}; animation: verdeWave 0.8s ease-in-out infinite alternate"></span>
+<span class="vw" style="width: 6px; height: 34px; border-radius: 3px; background: {{t.vaccent}}; animation: verdeWave 0.6s ease-in-out infinite alternate"></span>
+<span class="vw" style="width: 6px; height: 48px; border-radius: 3px; background: {{t.vaccent}}; animation: verdeWave 0.75s ease-in-out infinite alternate"></span>
+<span class="vw" style="width: 6px; height: 28px; border-radius: 3px; background: {{t.vaccent}}; animation: verdeWave 0.85s ease-in-out infinite alternate"></span>
+<span class="vw" style="width: 6px; height: 44px; border-radius: 3px; background: {{t.vaccent}}; animation: verdeWave 0.65s ease-in-out infinite alternate"></span>
+</div>
+<div style="font-size: 22px; font-weight: 700" aria-live="polite">Listening…</div>
+<button aria-label="Talk to VERDE" style="width: 140px; height: 140px; border-radius: 70px; border: 8px solid {{t.vring}}; background: {{t.vaccent}}; color: {{t.onV}}; display: flex; align-items: center; justify-content: center">
+<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<div style="font-size: 16px; color: {{t.muted}}">Hold anywhere on the screen to talk</div>
+<div style="width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<button style="height: 62px; border-radius: 18px; border: 2px solid {{t.text}}; background: transparent; color: {{t.text}}; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>Hear again</button>
+<button onClick="{{go.lens}}" style="height: 62px; border-radius: 18px; border: 2px solid {{t.text}}; background: transparent; color: {{t.text}}; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan item</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<!-- BIN DAYS -->
+<sc-if value="{{isDays}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 770px; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">Bin days</h1>
+<div style="border-radius: 26px; background: #1F5FBF; color: #FFFFFF; padding: 22px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px">Tomorrow</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 700">Blue bin</span>
+<span style="font-size: 16px">Mixed recycling: put it out tonight.</span>
+</div>
+<div style="border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid {{t.line}}">
+<span style="width: 36px; height: 36px; border-radius: 10px; background: #1E1E1E; border: 1.5px solid {{t.binEdge}}; box-sizing: border-box"></span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Black bin</span><span style="font-size: 14px; color: {{t.muted}}">General waste</span></span>
+<span style="font-size: 15px; font-weight: 600">Next week</span></div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid {{t.line}}">
+<span style="width: 36px; height: 36px; border-radius: 10px; background: #2E8B57"></span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Green bin</span><span style="font-size: 14px; color: {{t.muted}}">Food and garden waste</span></span>
+<span style="font-size: 15px; font-weight: 600">Next week</span></div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 16px 18px">
+<span style="width: 36px; height: 36px; border-radius: 10px; background: #2F6FD6"></span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Blue bin</span><span style="font-size: 14px; color: {{t.muted}}">Mixed recycling</span></span>
+<span style="font-size: 15px; font-weight: 600">In 2 weeks</span></div>
+</div>
+<button onClick="{{toggleRemind}}" role="switch" aria-checked="{{remind}}" style="border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; color: {{t.text}}; padding: 16px 18px; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Remind me</span><span style="font-size: 14px; color: {{t.muted}}">The evening before each collection</span></span>
+<span style="width: 52px; height: 32px; border-radius: 16px; background: {{remindSw.bg}}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{remindSw.x}}; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+<div style="font-size: 13px; color: {{t.muted}}">Dates are an example. The real app reads your street's schedule.</div>
+</div>
+</sc-if>
+
+<!-- ME / SETTINGS -->
+<sc-if value="{{isMe}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 770px; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">Me</h1>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<div style="border-radius: 18px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px 12px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; color: {{t.accentText}}">92%</span><span style="font-size: 13px; color: {{t.muted}}">sorted right</span></div>
+<div style="border-radius: 18px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px 12px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; color: {{t.accentText}}">12</span><span style="font-size: 13px; color: {{t.muted}}">day streak</span></div>
+<div style="border-radius: 18px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px 12px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; color: {{t.accentText}}">3.4 kg</span><span style="font-size: 13px; color: {{t.muted}}">kept from landfill</span></div>
+</div>
+<div style="font-size: 13px; font-weight: 700; color: {{t.muted}}; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 6px">Appearance</div>
+<div style="border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 16px; font-weight: 700">Theme</span>
+<div role="radiogroup" aria-label="Theme" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; background: {{t.row}}">
+<button role="radio" aria-checked="{{segLight.on}}" onClick="{{setLight}}" style="height: 40px; border-radius: 11px; border: none; background: {{segLight.bg}}; color: {{segLight.fg}}; font-size: 15px; font-weight: 600">Light</button>
+<button role="radio" aria-checked="{{segDark.on}}" onClick="{{setDark}}" style="height: 40px; border-radius: 11px; border: none; background: {{segDark.bg}}; color: {{segDark.fg}}; font-size: 15px; font-weight: 600">Dark</button>
+<button role="radio" aria-checked="{{segSystem.on}}" onClick="{{setSystem}}" style="height: 40px; border-radius: 11px; border: none; background: {{segSystem.bg}}; color: {{segSystem.fg}}; font-size: 15px; font-weight: 600">System</button>
+</div>
+</div>
+<div style="font-size: 13px; font-weight: 700; color: {{t.muted}}; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 6px">Accessibility</div>
+<div style="border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column">
+<button onClick="{{toggleAloud}}" role="switch" aria-checked="{{aloud}}" style="border: none; border-bottom: 1px solid {{t.line}}; border-radius: 22px 22px 0 0; background: transparent; color: {{t.text}}; padding: 16px 18px; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Read answers aloud</span><span style="font-size: 14px; color: {{t.muted}}">Speak every result after a scan</span></span>
+<span style="width: 52px; height: 32px; border-radius: 16px; background: {{aloudSw.bg}}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{aloudSw.x}}; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+<button onClick="{{toggleBuzz}}" role="switch" aria-checked="{{buzz}}" style="border: none; border-radius: 0 0 22px 22px; background: transparent; color: {{t.text}}; padding: 16px 18px; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Vibrate for each bin</span><span style="font-size: 14px; color: {{t.muted}}">One buzz blue, two black, three green</span></span>
+<span style="width: 52px; height: 32px; border-radius: 16px; background: {{buzzSw.bg}}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{buzzSw.x}}; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+</div>
+<div style="font-size: 13px; font-weight: 700; color: {{t.muted}}; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 6px">Home bin</div>
+<button onClick="{{go.bin}}" style="border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; color: {{t.text}}; padding: 16px 18px; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="width: 10px; height: 10px; border-radius: 5px; background: #2E8B57; flex: none"></span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Kitchen bin</span><span style="font-size: 14px; color: {{t.muted}}">Connected · {{binModeName}} mode · 80% battery</span></span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.muted}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+</button>
+</div>
+</sc-if>
+
+<!-- HOME BIN CONTROL -->
+<sc-if value="{{isBin}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<button onClick="{{go.me}}" aria-label="Back" style="width: 44px; height: 44px; margin-left: -10px; border: none; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700">Kitchen bin</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: {{t.accentText}}"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2E8B57"></span>Online</span>
+</div>
+
+<div style="border-radius: 26px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 18px; display: flex; gap: 18px; align-items: center">
+<svg width="104" height="124" viewBox="0 0 104 124" role="img" aria-label="{{binAria}}" style="flex: none">
+<rect x="10" y="10" width="84" height="12" rx="6" fill="{{binColor}}"/>
+<path d="M16 28h72l-7 78H23z" fill="{{t.row}}" stroke="{{t.text}}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M19.5 68h65l-3.5 38H23z" fill="{{binColor}}" opacity="0.85"/>
+<circle cx="32" cy="114" r="7" fill="{{t.text}}"/><circle cx="72" cy="114" r="7" fill="{{t.text}}"/>
+<circle cx="52" cy="46" r="7" fill="none" stroke="{{t.text}}" stroke-width="3"/>
+</svg>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: {{t.muted}}; text-transform: uppercase; letter-spacing: 0.6px">{{binWhere}}</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; line-height: 1.1">{{binModeName}} mode</span>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: {{t.muted}}"><span>Battery</span><span style="font-weight: 600; color: {{t.text}}">80%</span></div>
+<div style="height: 8px; border-radius: 4px; background: {{t.track}}"><div style="width: 80%; height: 8px; border-radius: 4px; background: {{t.accent}}"></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: {{t.muted}}; margin-top: 4px"><span>Full</span><span style="font-weight: 600; color: {{t.text}}">40%</span></div>
+<div style="height: 8px; border-radius: 4px; background: {{t.track}}"><div style="width: 40%; height: 8px; border-radius: 4px; background: {{binColor}}"></div></div>
+</div>
+</div>
+</div>
+
+<button onClick="{{toggleCome}}" style="height: 62px; border-radius: 20px; border: {{comeBorder}}; background: {{comeBg}}; color: {{comeFg}}; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 12px">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v6M8 22l4-8 4 8M7 11h10"/></svg>{{comeLabel}}</button>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700; color: {{t.muted}}; text-transform: uppercase; letter-spacing: 0.6px">What is this bin for?</span>
+<div role="radiogroup" aria-label="Bin mode" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{binModes}}" as="m" hint-placeholder-count="3">
+<button role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}" style="border-radius: 16px; border: 2px solid {{m.border}}; background: {{m.bg}}; color: {{t.text}}; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<span style="width: 26px; height: 26px; border-radius: 8px; background: {{m.color}}; border: 1.5px solid {{t.binEdge}}; box-sizing: border-box"></span>
+<span style="font-size: 15px; font-weight: 700">{{m.label}}</span>
+<span style="font-size: 12px; color: {{t.muted}}">{{m.sub}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+
+<div style="border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column">
+<button onClick="{{toggleCatch}}" role="switch" aria-checked="{{catchOn}}" style="border: none; border-bottom: 1px solid {{t.line}}; border-radius: 22px 22px 0 0; background: transparent; color: {{t.text}}; padding: 14px 18px; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Catch my throws</span><span style="font-size: 13px; color: {{t.muted}}">Moves to catch items, even off target</span></span>
+<span style="width: 52px; height: 32px; border-radius: 16px; background: {{catchSw.bg}}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{catchSw.x}}; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+<button onClick="{{toggleTalk}}" role="switch" aria-checked="{{talkOn}}" style="border: none; border-bottom: 1px solid {{t.line}}; background: transparent; color: {{t.text}}; padding: 14px 18px; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Talk to me</span><span style="font-size: 13px; color: {{t.muted}}">Says its mode, where it is, and warns about wrong items</span></span>
+<span style="width: 52px; height: 32px; border-radius: 16px; background: {{talkSw.bg}}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{talkSw.x}}; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+<button onClick="{{toggleFun}}" role="switch" aria-checked="{{funOn}}" style="border: none; border-radius: 0 0 22px 22px; background: transparent; color: {{t.text}}; padding: 14px 18px; display: flex; align-items: center; gap: 14px; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Fun mode</span><span style="font-size: 13px; color: {{t.muted}}">Dodges your throw and laughs at it</span></span>
+<span style="width: 52px; height: 32px; border-radius: 16px; background: {{funSw.bg}}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{funSw.x}}; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700; color: {{t.muted}}; text-transform: uppercase; letter-spacing: 0.6px">Recent</span>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{t.accent}}; flex: none"></span><span style="flex: 1">{{recent1}}</span><span style="color: {{t.muted}}">2 min</span></div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #C2410C; flex: none"></span><span style="flex: 1">Warned: a fork goes in the black bin</span><span style="color: {{t.muted}}">5 min</span></div>
+</div>
+</div>
+</sc-if>
+
+<!-- BOTTOM NAV -->
+<sc-if value="{{showNav}}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Main" style="position: absolute; left: 0; bottom: 0; width: 390px; height: 74px; background: {{t.surface}}; border-top: 1px solid {{t.line}}; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+<button onClick="{{go.home}}" style="border: none; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: {{nav.home}}; font-size: 12px; font-weight: 700">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Home</button>
+<button onClick="{{go.map}}" style="border: none; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: {{nav.map}}; font-size: 12px; font-weight: 700">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
+<button onClick="{{go.days}}" style="border: none; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: {{nav.days}}; font-size: 12px; font-weight: 700">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Bin days</button>
+<button onClick="{{go.me}}" style="border: none; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: {{nav.me}}; font-size: 12px; font-weight: 700">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Me</button>
+</nav>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"start":{"editor":"enum","options":["home","lens","result","map","voice","days","me","bin"],"default":"home"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const screen = s.screen || this.props.start || 'home';
+    const mode = s.theme || (this.props.dark ? 'dark' : 'system');
+    const dark = mode === 'dark';
+    const light = { bg: '#F6F5F1', surface: '#FFFFFF', row: '#F1F0EB', line: '#E7E4DC', text: '#161616', muted: '#5A5A55', accent: '#1F7A4D', accentText: '#1A6B43', onAccent: '#FFFFFF', soft: 'rgba(255,255,255,0.18)', track: '#E5EDE7', map: '#EAF0E8', park: '#D5E8D4', road: '#FFFFFF', chip: '#E2F1E8', band: '#1F5FBF', tipBg: '#EEF3FB', binEdge: '#1E1E1E', vbg: '#FFFFFF', bot: '#EEF3FB', vaccent: '#1F5FBF', onV: '#FFFFFF', vring: '#D6E3F7', switchOff: '#C9CCC6' };
+    const night = { bg: '#0E100F', surface: '#171A18', row: '#222724', line: '#262B28', text: '#F0F2F0', muted: '#A5ACA7', accent: '#5BC48D', accentText: '#7DD6A6', onAccent: '#0C1F14', soft: 'rgba(12,31,20,0.14)', track: '#26302A', map: '#1C2420', park: '#20302A', road: '#2C3530', chip: '#1F3427', band: '#2C6BD0', tipBg: '#18202E', binEdge: '#8A8A8A', vbg: '#000000', bot: '#17202E', vaccent: '#4A86E8', onV: '#000000', vring: '#1C2C47', switchOff: '#3A403C' };
+    const t = dark ? night : light;
+    const go = {};
+    ['home', 'lens', 'result', 'map', 'voice', 'days', 'me', 'bin'].forEach((k) => { go[k] = () => this.setState({ screen: k, speaking: false }); });
+    const navColor = (k) => (screen === k ? t.accentText : t.muted);
+    const seg = (m) => (mode === m ? { on: true, bg: t.accent, fg: t.onAccent } : { on: false, bg: 'transparent', fg: t.text });
+    const sw = (on) => (on ? { bg: t.accent, x: '23px' } : { bg: t.switchOff, x: '3px' });
+    const remind = s.remind !== undefined ? s.remind : true;
+    const aloud = s.aloud !== undefined ? s.aloud : true;
+    const buzz = !!s.buzz;
+    const filter = s.filter || 'All';
+    const binMode = s.binMode || 'recycle';
+    const binModes = [
+      { k: 'recycle', label: 'Recycle', sub: 'Blue bin', color: '#2F6FD6' },
+      { k: 'general', label: 'General', sub: 'Black bin', color: '#1E1E1E' },
+      { k: 'food', label: 'Food', sub: 'Green bin', color: '#2E8B57' }
+    ].map((m) => {
+      const on = binMode === m.k;
+      return { ...m, on, pick: () => this.setState({ binMode: m.k }), border: on ? t.accent : t.line, bg: on ? t.chip : t.surface };
+    });
+    const curMode = binModes.filter((m) => m.on)[0];
+    const coming = !!s.coming;
+    const catchOn = s.catchOn !== undefined ? s.catchOn : true;
+    const talkOn = s.talkOn !== undefined ? s.talkOn : true;
+    const funOn = !!s.funOn;
+    const filters = ['All', 'Recycling', 'Batteries', 'Textiles'].map((label) => {
+      const on = filter === label;
+      return { label, pick: () => this.setState({ filter: label }), bg: on ? t.accent : t.surface, fg: on ? t.onAccent : t.text, border: on ? t.accent : t.line };
+    });
+    return {
+      t, go, filters,
+      isHome: screen === 'home', isLens: screen === 'lens', isResult: screen === 'result', isMap: screen === 'map',
+      isVoice: screen === 'voice', isDays: screen === 'days', isMe: screen === 'me',
+      isBin: screen === 'bin',
+      binModes, binColor: curMode.color, binModeName: curMode.label,
+      binAria: curMode.label + ' bin, 40 percent full',
+      binWhere: coming ? 'On its way to you · 2 m' : 'Docked in the kitchen',
+      comeLabel: coming ? 'Stop the bin' : 'Come to me',
+      comeBg: coming ? 'transparent' : t.accent,
+      comeFg: coming ? t.text : t.onAccent,
+      comeBorder: coming ? '2px solid ' + t.text : 'none',
+      toggleCome: () => this.setState({ coming: !coming }),
+      catchOn, catchSw: sw(catchOn), toggleCatch: () => this.setState({ catchOn: !catchOn }),
+      talkOn, talkSw: sw(talkOn), toggleTalk: () => this.setState({ talkOn: !talkOn }),
+      funOn, funSw: sw(funOn), toggleFun: () => this.setState({ funOn: !funOn }),
+      recent1: funOn ? 'Dodged a throw and laughed' : 'Caught a can you threw',
+      showNav: ['home', 'map', 'days', 'me'].indexOf(screen) !== -1,
+      nav: { home: navColor('home'), map: navColor('map'), days: navColor('days'), me: navColor('me') },
+      segLight: seg('light'), segDark: seg('dark'), segSystem: seg('system'),
+      setLight: () => this.setState({ theme: 'light' }),
+      setDark: () => this.setState({ theme: 'dark' }),
+      setSystem: () => this.setState({ theme: 'system' }),
+      speaking: !!s.speaking,
+      speakLabel: s.speaking ? 'Stop reading' : 'Hear it',
+      toggleSpeak: () => this.setState({ speaking: !s.speaking }),
+      remind, remindSw: sw(remind), toggleRemind: () => this.setState({ remind: !remind }),
+      aloud, aloudSw: sw(aloud), toggleAloud: () => this.setState({ aloud: !aloud }),
+      buzz, buzzSw: sw(buzz), toggleBuzz: () => this.setState({ buzz: !buzz })
+    };
+  }
+}
+</script>
+</body>
+</html>
