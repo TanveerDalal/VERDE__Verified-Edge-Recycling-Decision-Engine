@@ -3,7 +3,7 @@
 export class PiError extends Error {
   constructor(
     message: string,
-    public kind: 'offline' | 'timeout' | 'busy' | 'auth' | 'server' | 'not_set',
+    public kind: 'offline' | 'timeout' | 'busy' | 'auth' | 'server' | 'not_set' | 'photo',
   ) {
     super(message);
     this.name = 'PiError';
@@ -25,7 +25,8 @@ export async function fetchJson<T>(url: string, init: RequestInit & { timeoutMs:
     if (e instanceof Error && e.name === 'AbortError') {
       throw new PiError('The Pi took too long to answer.', 'timeout');
     }
-    throw new PiError("Can't reach the Pi. Is it on, and are you on the same Wi-Fi?", 'offline');
+    const reason = e instanceof Error && e.message ? ` (${e.message})` : '';
+    throw new PiError(`Can't reach the Pi. Is it on, and are you on the same Wi-Fi?${reason}`, 'offline');
   } finally {
     clearTimeout(timer);
   }

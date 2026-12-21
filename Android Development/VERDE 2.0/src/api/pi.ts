@@ -45,13 +45,19 @@ export async function scanWithPiCamera(address: string): Promise<ScanOutcome> {
 
 /** Send a photo from the phone to the Pi and classify it there. */
 export async function classifyPhoto(address: string, photoUri: string): Promise<ScanOutcome> {
-  const form = new FormData();
-  // React Native's FormData takes a { uri, name, type } object for files.
-  form.append('image', { uri: photoUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
   const start = Date.now();
+  // Read the photo into memory first, then send the bytes as the request body.
+  // (The Pi accepts a raw image body as well as a multipart "image" field.)
+  let photo: Blob;
+  try {
+    photo = await (await fetch(photoUri)).blob();
+  } catch {
+    throw new PiError("Couldn't read that photo from the phone. Try another one.", 'photo');
+  }
   const result = await fetchJson<ScanResult>(`${base(address)}/classify`, {
     method: 'POST',
-    body: form,
+    headers: { 'Content-Type': 'image/jpeg' },
+    body: photo,
     timeoutMs: 30000,
   });
   return { result, roundTripMs: Date.now() - start };
