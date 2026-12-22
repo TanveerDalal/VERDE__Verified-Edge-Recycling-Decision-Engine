@@ -30,6 +30,17 @@ Two listeners
         PUT  /phone/mode            {"mode": "pi" | "phone"}
         GET  /phone/next?wait=25    the app waits here for the next question (long poll)
         POST /phone/reply           {"id": ..., "answer": ...} the app's answer
+        POST /phone/handoff         the app's "WhatsApp chat" button (SCRUM-30), see below
+
+WhatsApp chat from the app (SCRUM-29, SCRUM-30)
+  The app posts a scan (photo + result) or a chat so far to /phone/handoff and gets a short
+  one-time code back. It then opens WhatsApp with "My scan: CODE" ready for the person to send.
+  When that message arrives, the code is claimed (it works once, expires after 30 minutes, and
+  only a few wrong guesses are allowed), the photo goes back as a WhatsApp picture with the
+  answer, and the Pi remembers what the chat is about for two hours, so a follow-up question
+  such as "what about the lid?" is answered from the same checked fact. The memory holds the
+  topic and its fact only, never the messages. All of this logic lives in handoff.py.
+  Photos sent straight to the bot on WhatsApp set the same topic.
 
 Settings come from environment variables (see ~/.verde_whatsapp.env on the Pi). Nothing
 secret is ever written in this file, and message text is never written to the log.
@@ -48,6 +59,8 @@ from collections import OrderedDict
 
 import requests
 from flask import Flask, jsonify, request
+
+import handoff
 
 # --- settings -------------------------------------------------------------------------
 VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "")
@@ -85,6 +98,11 @@ _phone_jobs = queue.Queue()            # questions waiting for the phone
 _phone_pending = {}                    # job id -> {"event": Event, "answer": str | None}
 _phone_lock = threading.Lock()
 _phone_last_seen = float("-inf")       # last time the phone's app talked to the relay
+phone_app.config["MAX_CONTENT_LENGTH"] = MAX_PHOTO_BYTES + 256 * 1024   # a handoff is one photo plus a little text
+
+HANDOFFS = handoff.HandoffStore()      # scans the app handed over, waiting for "My scan: CODE" (SCRUM-30)
+WRONG_CODES = handoff.WrongCodeLimiter()
+SESSIONS = handoff.SessionStore()      # what each person's chat is about (topic + checked fact only)
 
 
 # --- Verde's checked recycling facts (same wording as the phone app) -------------------
@@ -358,16 +376,36 @@ PHONE_OFFLINE_NOTE = (
 )
 
 
-def answer_text(question):
+def topic_and_fact(question):
+    """(topic name, checked fact) for what this question is about, or (None, None)."""
+    item = find_item(question)
+    if item:
+        return item["name"], describe_item(item)
+    w = words(question)
+    for key, keys in CLASS_KEYWORDS:
+        if keys & w:
+            return CLASSES[key][0], describe_class(key)
+    return None, None
+
+
+def answer_text(question, session=None):
+    """The answer to a text message. `session` is what this chat is about (a scan the person
+    handed over, or an earlier question), so "what about the lid?" is answered about the glass."""
     danger = safety_reply(question)
     if danger:
         return danger
     fact = fact_for(question)
+    asked = question
+    if fact is None and session is not None and not (GREETINGS & words(question)):
+        # A follow-up with no item of its own: use the checked fact for the topic we were on.
+        # It is still a checked fact, so Llama is not left to guess.
+        fact = session.fact
+        asked = f"{question.strip()[:240]} (We are talking about: {session.topic}.)"
     if fact is None:
         return built_in_answer(question)       # no checked fact: don't let Llama guess
     if get_mode() == "phone":
-        return ask_phone(question, fact) or f"{fact}\n\n{PHONE_OFFLINE_NOTE}"
-    return ask_llama(question, fact) or fact
+        return ask_phone(asked, fact) or f"{fact}\n\n{PHONE_OFFLINE_NOTE}"
+    return ask_llama(asked, fact) or fact
 
 
 # --- talking to Meta -------------------------------------------------------------------
@@ -393,6 +431,39 @@ def send_text(to, body):
     return True
 
 
+def send_image(to, photo, mime, caption):
+    """Send a picture: upload it to Meta, then send an image message with the caption. True if sent."""
+    try:
+        up = requests.post(
+            f"{GRAPH_BASE}/{PHONE_NUMBER_ID}/media",
+            headers=auth_headers(),
+            data={"messaging_product": "whatsapp", "type": mime},
+            files={"file": ("photo.jpg" if mime == "image/jpeg" else "photo.png", photo, mime)},
+            timeout=40,
+        )
+        if up.status_code >= 300:
+            log.error("send image: upload HTTP %s", up.status_code)
+            return False
+        media_id = (up.json() or {}).get("id")
+        if not media_id:
+            log.error("send image: Meta gave no media id")
+            return False
+        r = requests.post(
+            f"{GRAPH_BASE}/{PHONE_NUMBER_ID}/messages",
+            headers=auth_headers(),
+            json={"messaging_product": "whatsapp", "to": to, "type": "image",
+                  "image": {"id": media_id, "caption": caption[:1000]}},
+            timeout=20,
+        )
+    except (requests.RequestException, ValueError):
+        log.error("send image: could not reach Meta")
+        return False
+    if r.status_code >= 300:
+        log.error("send image: Meta answered HTTP %s", r.status_code)
+        return False
+    return True
+
+
 def download_photo(media_id):
     """Photo bytes for a WhatsApp media id, or None."""
     info = requests.get(f"{GRAPH_BASE}/{media_id}", headers=auth_headers(), timeout=20)
@@ -409,12 +480,76 @@ def download_photo(media_id):
     return pic.content
 
 
+BAD_CODE_REPLY = (
+    "That scan code didn't work. It may have been used already, or it ran out (they last 30 minutes). "
+    "Please press the WhatsApp button in the VERDE app again."
+)
+TOO_MANY_CODES_REPLY = "Too many tries. Please wait a few minutes, then press the WhatsApp button in the VERDE app again."
+
+
+def reply_text(sender, question):
+    """Answer a text message, using what this chat is about if the app handed a scan over."""
+    session = SESSIONS.get(sender)
+    send_text(sender, answer_text(question, session))
+    topic, fact = topic_and_fact(question)
+    if fact:                                   # the person moved on to another item
+        SESSIONS.start(sender, topic, fact)
+
+
+def handle_handoff(sender, code):
+    """The person sent "My scan: CODE": send back the photo and the answer from the app."""
+    if WRONG_CODES.blocked(sender):
+        send_text(sender, TOO_MANY_CODES_REPLY)
+        return
+    entry = HANDOFFS.claim(code)
+    if entry is None:
+        WRONG_CODES.record_wrong(sender)
+        send_text(sender, BAD_CODE_REPLY)
+        return
+    WRONG_CODES.clear(sender)
+    payload = entry["payload"]
+    log.info("handoff claimed: %s", payload["kind"])
+    if payload["kind"] == "scan":
+        result = payload["result"]
+        text = photo_reply(result)
+        if result.get("uncertain") is not True:
+            key = class_from_label(result.get("label"))
+            SESSIONS.start(sender, CLASSES[key][0], describe_class(key))
+        sent = False
+        if entry["photo"]:
+            head, _, rest = text.partition("\n\n")       # headline goes under the picture, the steps follow
+            if send_image(sender, entry["photo"], entry["mime"], head):
+                sent = True
+                if rest:
+                    send_text(sender, rest)
+        if not sent:                                     # no photo, or Meta refused it: the words still go out
+            send_text(sender, text)
+        return
+    messages = payload["messages"]
+    for m in reversed(messages):                         # what was the last thing they asked about?
+        if m["from"] == "user":
+            topic, fact = topic_and_fact(m["text"])
+            if fact:
+                SESSIONS.start(sender, topic, fact)
+                break
+    last = next((m["text"] for m in reversed(messages) if m["from"] == "verde"), None)
+    reply = "Picked up your chat from the VERDE app."
+    if last:
+        reply += f"\n\nMy last answer was:\n{last[:600]}"
+    send_text(sender, reply + "\n\nWhat would you like to ask next?")
+
+
 def handle_message(msg):
     mid, sender, kind = msg.get("id"), msg.get("from"), msg.get("type")
     log.info("message %s type=%s", mid, kind)
     try:
         if kind == "text":
-            send_text(sender, answer_text((msg.get("text") or {}).get("body", "")))
+            text = (msg.get("text") or {}).get("body", "")
+            code = handoff.parse_code(text)
+            if code:
+                handle_handoff(sender, code)
+            else:
+                reply_text(sender, text)
         elif kind == "image":
             photo = download_photo((msg.get("image") or {}).get("id", ""))
             if photo is None:
@@ -427,7 +562,11 @@ def handle_message(msg):
             if r is None or r.status_code != 200:
                 send_text(sender, "Sorry, my camera brain is offline right now. Please try again in a minute.")
                 return
-            send_text(sender, photo_reply(r.json()))
+            result = r.json()
+            send_text(sender, photo_reply(result))
+            if result.get("uncertain") is not True:      # follow-up questions are about this item
+                key = class_from_label(result.get("label"))
+                SESSIONS.start(sender, CLASSES[key][0], describe_class(key))
         else:
             send_text(sender, "I can read text and photos. Send me a photo of an item, or ask where something goes.")
     except Exception:  # never let one bad message stop the bot
@@ -556,6 +695,23 @@ def phone_reply():
     slot["answer"] = answer
     slot["event"].set()
     return jsonify(ok=True)
+
+
+@phone_app.post("/phone/handoff")
+def phone_handoff():
+    """The app's "WhatsApp chat" button (SCRUM-30). multipart/form-data:
+         payload  JSON text: {"kind": "scan", "result": {...}} or {"kind": "chat", "messages": [...]}
+         photo    optional JPEG or PNG file (scan only)
+       Answers {"code": "...", "expires_in": seconds}. The token is checked by phone_guard()."""
+    upload = request.files.get("photo")
+    photo = upload.read(MAX_PHOTO_BYTES + 1) if upload else None
+    try:
+        clean, mime = handoff.validate_payload(request.form.get("payload", ""), photo, MAX_PHOTO_BYTES)
+    except ValueError as err:
+        return jsonify(error=str(err)), 400
+    code = HANDOFFS.create(clean, photo, mime)
+    log.info("handoff stored: %s, %s waiting", clean["kind"], len(HANDOFFS))
+    return jsonify(code=code, expires_in=int(HANDOFFS.ttl))
 
 
 if __name__ == "__main__":
