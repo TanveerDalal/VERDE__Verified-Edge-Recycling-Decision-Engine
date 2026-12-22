@@ -1,18 +1,33 @@
-// The Phone mode / Pi mode button. Press and hold (about half a second) to switch; a bar fills while you hold.
-// A short tap only shows a hint. TalkBack users get a "Switch mode" action, because holding is hard without sight.
+// A two-choice button you switch by pressing and holding (about half a second). A bar fills while you hold.
+// A short tap only shows a hint. TalkBack users get a "Switch" action, because holding is hard without sight.
+// Scan uses two of them: "Photo from" (camera) and "Checked by" (model), so all four pairs are possible.
 
 import React, { useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSettings, type ScanMode } from '../state/settings';
+import { useSettings, type Source } from '../state/settings';
+import { Icon, type IconName } from './Icon';
 
 const HOLD_MS = 650;
 
-const OPTIONS: { mode: ScanMode; icon: string; title: string; sub: string }[] = [
-  { mode: 'phone', icon: '📱', title: 'Phone mode', sub: 'Phone camera and phone model' },
-  { mode: 'pi', icon: '🦙', title: 'Pi mode', sub: 'Pi camera and Pi model' },
-];
+export interface Choice {
+  value: Source;
+  icon: IconName;
+  title: string;
+}
 
-export function ModeSwitch({ mode, onSwitch, disabled }: { mode: ScanMode; onSwitch: () => void; disabled?: boolean }) {
+export function ModeSwitch({
+  label,
+  value,
+  choices,
+  onSwitch,
+  disabled,
+}: {
+  label: string;
+  value: Source;
+  choices: [Choice, Choice];
+  onSwitch: () => void;
+  disabled?: boolean;
+}) {
   const { palette } = useSettings();
   const fill = useRef(new Animated.Value(0)).current;
   const [hint, setHint] = useState(false);
@@ -37,15 +52,24 @@ export function ModeSwitch({ mode, onSwitch, disabled }: { mode: ScanMode; onSwi
     onSwitch();
   }
 
-  const spoken = mode === 'phone' ? 'Phone mode' : 'Pi mode';
-  const other = mode === 'phone' ? 'Pi mode' : 'Phone mode';
+  const now = choices.find((c) => c.value === value) ?? choices[0];
+  const other = choices.find((c) => c.value !== value) ?? choices[1];
 
   return (
     <View>
+      <View style={styles.labelRow}>
+        <Text style={{ color: palette.textMuted, fontSize: 12, fontWeight: '700' }}>{label}</Text>
+        <View style={styles.holdTag}>
+          <Icon name="hand" size={14} color={hint ? palette.warning : palette.textMuted} />
+          <Text accessibilityLiveRegion="polite" style={{ color: hint ? palette.warning : palette.textMuted, fontSize: 12 }}>
+            {hint ? 'hold a little longer' : 'hold to switch'}
+          </Text>
+        </View>
+      </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Mode: ${spoken}. Press and hold to switch to ${other}.`}
-        accessibilityActions={[{ name: 'activate', label: `Switch to ${other}` }]}
+        accessibilityLabel={`${label}: ${now.title}. Press and hold to switch to ${other.title}.`}
+        accessibilityActions={[{ name: 'activate', label: `Switch to ${other.title}` }]}
         onAccessibilityAction={onSwitch}
         disabled={disabled}
         delayLongPress={HOLD_MS}
@@ -55,20 +79,20 @@ export function ModeSwitch({ mode, onSwitch, disabled }: { mode: ScanMode; onSwi
         style={[styles.box, { backgroundColor: palette.surface, borderColor: palette.border, opacity: disabled ? 0.6 : 1 }]}
       >
         <View style={styles.row}>
-          {OPTIONS.map((o) => {
-            const on = o.mode === mode;
+          {choices.map((c) => {
+            const on = c.value === value;
             return (
               <View
-                key={o.mode}
+                key={c.value}
                 style={[
                   styles.option,
                   { backgroundColor: on ? palette.accentSoft : 'transparent', borderColor: on ? palette.accent : 'transparent' },
                 ]}
               >
-                <Text style={[styles.title, { color: on ? palette.text : palette.textMuted }]}>
-                  {o.icon} {o.title}
+                <Icon name={c.icon} size={22} color={on ? palette.accent : palette.textMuted} />
+                <Text style={[styles.title, { color: on ? palette.text : palette.textMuted, fontWeight: on ? '700' : '500' }]}>
+                  {c.title}
                 </Text>
-                <Text style={[styles.sub, { color: palette.textMuted }]}>{o.sub}</Text>
               </View>
             );
           })}
@@ -80,19 +104,16 @@ export function ModeSwitch({ mode, onSwitch, disabled }: { mode: ScanMode; onSwi
           ]}
         />
       </Pressable>
-      <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: hint ? palette.warning : palette.textMuted }]}>
-        {hint ? 'Hold the button a little longer to switch.' : '✋ Hold the button to switch mode'}
-      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderRadius: 18, borderWidth: 1, padding: 6, overflow: 'hidden' },
-  row: { flexDirection: 'row', gap: 6 },
-  option: { flex: 1, borderRadius: 13, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 8, alignItems: 'center' },
-  title: { fontSize: 15, fontWeight: '700' },
-  sub: { fontSize: 11, marginTop: 3, textAlign: 'center' },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, paddingHorizontal: 2 },
+  holdTag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  box: { borderRadius: 16, borderWidth: 1, padding: 5, overflow: 'hidden' },
+  row: { flexDirection: 'row', gap: 5 },
+  option: { flex: 1, borderRadius: 12, borderWidth: 1, paddingVertical: 9, paddingHorizontal: 6, alignItems: 'center', gap: 3 },
+  title: { fontSize: 14 },
   bar: { position: 'absolute', left: 0, bottom: 0, height: 3 },
-  hint: { textAlign: 'center', fontSize: 12, marginTop: 6 },
 });

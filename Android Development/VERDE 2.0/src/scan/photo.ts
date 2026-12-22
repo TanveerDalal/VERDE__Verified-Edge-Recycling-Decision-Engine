@@ -15,6 +15,8 @@ export interface PickedPhoto {
   height?: number;
   /** EXIF orientation, 1 to 8 (1 = already upright). */
   orientation?: number;
+  /** The JPEG bytes, when the photo is already in memory (a photo fetched from the Pi). Skips the shrink step. */
+  jpeg?: Uint8Array;
 }
 
 const DECODE_WIDTH = 1024;
@@ -63,14 +65,18 @@ export function applyOrientation(
 }
 
 export async function photoToImageBuffer(photo: PickedPhoto): Promise<ImageBuffer> {
-  const small = photo.width && photo.width <= DECODE_WIDTH;
-  const shrunk = await manipulateAsync(photo.uri, small ? [] : [{ resize: { width: DECODE_WIDTH } }], {
-    format: SaveFormat.JPEG,
-    compress: 0.92,
-    base64: true,
-  });
-  if (!shrunk.base64) throw new Error("Couldn't read that photo.");
-  const raw = decode(base64ToBytes(shrunk.base64), { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 256 });
+  let bytes = photo.jpeg;
+  if (!bytes) {
+    const small = photo.width && photo.width <= DECODE_WIDTH;
+    const shrunk = await manipulateAsync(photo.uri, small ? [] : [{ resize: { width: DECODE_WIDTH } }], {
+      format: SaveFormat.JPEG,
+      compress: 0.92,
+      base64: true,
+    });
+    if (!shrunk.base64) throw new Error("Couldn't read that photo.");
+    bytes = base64ToBytes(shrunk.base64);
+  }
+  const raw = decode(bytes, { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 256 });
   const turned = applyOrientation(raw.data as Uint8Array, raw.width, raw.height, photo.orientation ?? 1);
   return { data: turned.data, width: turned.width, height: turned.height, format: 'rgba', layout: 'hwc' };
 }

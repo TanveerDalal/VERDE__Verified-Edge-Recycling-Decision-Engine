@@ -1,20 +1,33 @@
-// The bottom bar from the design: Home, Map, Bin days, Me. Scan and Ask are opened from Home, so while they are
-// showing, the Home tab stays lit.
+// The bottom bar from the design: Home, Map, Bin days, Profile. Scan and Ask are opened from Home, and the Account,
+// settings, history and help pages are opened from Profile, so while they are showing, Home or Profile stays lit.
 
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings } from '../state/settings';
+import { Icon, type IconName } from './Icon';
 
-const TABS = [
-  { name: 'Home', label: 'Home', icon: '🏠' },
-  { name: 'Map', label: 'Map', icon: '🗺️' },
-  { name: 'BinDays', label: 'Bin days', icon: '🗓️' },
-  { name: 'Me', label: 'Me', icon: '👤' },
+const TABS: { name: string; label: string; icon: IconName }[] = [
+  { name: 'Home', label: 'Home', icon: 'home' },
+  { name: 'Map', label: 'Map', icon: 'map' },
+  { name: 'BinDays', label: 'Bin days', icon: 'cal' },
+  { name: 'Profile', label: 'Profile', icon: 'user' },
 ];
 
-const BELONGS_TO: Record<string, string> = { Scan: 'Home', Ask: 'Home' };
+const BELONGS_TO: Record<string, string> = {
+  Scan: 'Home',
+  Ask: 'Home',
+  Account: 'Profile',
+  Settings: 'Profile',
+  History: 'Profile',
+  Score: 'Profile',
+  Help: 'Profile',
+  Report: 'Profile',
+  Feedback: 'Profile',
+  Example: 'Profile',
+  Info: 'Profile',
+};
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const { palette } = useSettings();
@@ -31,6 +44,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     >
       {TABS.map((t) => {
         const on = active === t.name;
+        const colour = on ? palette.accent : palette.textMuted;
         return (
           <Pressable
             key={t.name}
@@ -40,10 +54,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             onPress={() => navigation.navigate(t.name)}
             style={styles.tab}
           >
-            <Text style={{ fontSize: 20, opacity: on ? 1 : 0.7 }}>{t.icon}</Text>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: on ? palette.accent : palette.textMuted }}>
-              {t.label}
-            </Text>
+            <Icon name={t.icon} size={24} color={colour} strokeWidth={on ? 2.1 : 1.8} />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colour }}>{t.label}</Text>
           </Pressable>
         );
       })}
@@ -53,5 +65,5 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },
-  tab: { flex: 1, alignItems: 'center', gap: 2, minHeight: 48, justifyContent: 'center' },
+  tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48, justifyContent: 'center' },
 });

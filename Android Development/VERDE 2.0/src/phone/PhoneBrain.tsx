@@ -13,6 +13,7 @@ import { pollNext, postReply } from '../api/relay';
 import { useSettings } from '../state/settings';
 import type { RunnerProps, RunnerState } from './Runner';
 import { BackgroundState, createBackgroundKeeper } from './background';
+import { onStopRequest } from './stopSignal';
 import { startWorker, WorkerState } from './worker';
 
 export type LlmStatus = 'off' | 'unavailable' | 'downloading' | 'loading' | 'ready' | 'error';
@@ -69,8 +70,12 @@ export function describeLlm(llm: PhoneBrain['llm']): string {
 }
 
 export function PhoneBrainProvider({ children }: { children: React.ReactNode }) {
-  const { settings } = useSettings();
-  const wanted = settings.engine === 'phone' || settings.whatsappBrain === 'phone';
+  const { settings, update } = useSettings();
+  // "Stop" on the notification switches Llama off for WhatsApp until you start it again (Account > WhatsApp answers).
+  const whatsappOnPhone = settings.whatsappBrain === 'phone' && !settings.phoneStopped;
+  const wanted = settings.engine === 'phone' || whatsappOnPhone;
+
+  useEffect(() => onStopRequest(() => update({ phoneStopped: true })), [update]);
 
   const [Runner, setRunner] = useState<React.ComponentType<RunnerProps> | null>(null);
   const [unavailable, setUnavailable] = useState<string | null>(null);
@@ -117,7 +122,7 @@ export function PhoneBrainProvider({ children }: { children: React.ReactNode }) 
   const [worker, setWorker] = useState<PhoneBrain['worker']>({ state: 'stopped', answered: 0 });
   const address = settings.piAddress;
   const token = settings.llamaToken;
-  const phoneMode = settings.whatsappBrain === 'phone' && !!address && !!token;
+  const phoneMode = whatsappOnPhone && !!address && !!token;
   const running = phoneMode && llm.status === 'ready';
 
   // The foreground service goes on as soon as phone mode is chosen (so the model can finish downloading and

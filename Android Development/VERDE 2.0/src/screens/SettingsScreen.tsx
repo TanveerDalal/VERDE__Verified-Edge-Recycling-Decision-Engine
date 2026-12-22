@@ -1,29 +1,37 @@
-// Me: theme (Light / Dark / System), Pi address and Llama token, and which brain does what.
-// Phone mode comes first in every list, because it is the default.
+// One settings group at a time, opened from the Account page: Theme, Scan (camera and model), Ask Verde,
+// WhatsApp answers, Raspberry Pi. The phone comes first in every list, because it is the default.
 
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PiError } from '../api/http';
 import { llamaHealth } from '../api/llama';
 import { isPiOnline } from '../api/pi';
 import { getRelayMode, setRelayMode } from '../api/relay';
-import { Body, Button, Card, Chip, H1, Screen } from '../components/ui';
+import { BrandHeader } from '../components/BrandHeader';
+import { Body, Button, Card, Chip, Screen } from '../components/ui';
 import { cleanAddress } from '../logic/address';
 import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
 import { describeLocalScan, useLocalScan } from '../scan/LocalScan';
 import type { BackgroundState } from '../phone/background';
 import type { WorkerState } from '../phone/worker';
-import { ScanMode, ThemeMode, useSettings, WhatsAppBrain } from '../state/settings';
+import { SettingsSection, ThemeMode, useSettings, WhatsAppBrain } from '../state/settings';
+import type { TabParams } from '../../App';
+
+type Props = BottomTabScreenProps<TabParams, 'Settings'>;
+
+const TITLES: Record<SettingsSection, string> = {
+  theme: 'Theme',
+  scan: 'Scan',
+  ask: 'Ask Verde',
+  whatsapp: 'WhatsApp answers',
+  pi: 'Raspberry Pi',
+};
 
 const THEMES: { mode: ThemeMode; label: string }[] = [
   { mode: 'system', label: 'System' },
   { mode: 'light', label: 'Light' },
   { mode: 'dark', label: 'Dark' },
-];
-
-const SCAN_MODES: { mode: ScanMode; label: string }[] = [
-  { mode: 'phone', label: '📱 Phone mode' },
-  { mode: 'pi', label: '🦙 Pi mode' },
 ];
 
 function backgroundLine(state: BackgroundState, reason?: string): string | null {
@@ -54,7 +62,8 @@ function workerLine(state: WorkerState, answered: number, error?: string): strin
   }
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({ navigation, route }: Props) {
+  const section: SettingsSection = route.params?.section ?? 'theme';
   const { settings, update, palette } = useSettings();
   const brain = usePhoneBrain();
   const localScan = useLocalScan();
@@ -89,7 +98,8 @@ export function SettingsScreen() {
     setBrainNote(null);
     try {
       await setRelayMode(cleanAddress(address), token.trim(), mode);
-      update({ whatsappBrain: mode, piAddress: cleanAddress(address), llamaToken: token.trim() });
+      // Choosing Phone again also lifts a Stop that was pressed on the notification.
+      update({ whatsappBrain: mode, piAddress: cleanAddress(address), llamaToken: token.trim(), ...(mode === 'phone' ? { phoneStopped: false } : {}) });
       setBrainNote(mode === 'phone' ? 'WhatsApp now sends its questions to this phone.' : 'WhatsApp now uses Llama 3.1 8B on the Pi.');
     } catch (e) {
       setBrainNote(`${e instanceof PiError ? e.message : 'Could not tell the Pi.'} WhatsApp keeps its current brain.`);
@@ -125,163 +135,171 @@ export function SettingsScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <H1>Me</H1>
-        <Body muted>Settings for this app. Phone mode is the default everywhere.</Body>
+        <BrandHeader title={TITLES[section]} onBack={() => navigation.navigate('Account')} backLabel="Back to Account" />
 
-        <Card>
-          <Text style={[styles.title, { color: palette.text }]}>Theme</Text>
-          <View style={styles.row}>
-            {THEMES.map((t) => (
+        {section === 'theme' && (
+          <Card>
+            <Text style={[styles.title, { color: palette.text }]}>Theme</Text>
+            <View style={styles.row}>
+              {THEMES.map((t) => (
+                <Chip
+                  key={t.mode}
+                  label={t.label}
+                  selected={settings.themeMode === t.mode}
+                  accessibilityLabel={`${t.label} theme`}
+                  onPress={() => update({ themeMode: t.mode })}
+                />
+              ))}
+            </View>
+            <Body muted style={{ marginTop: 10 }}>
+              System follows your phone. Your choice is remembered.
+            </Body>
+          </Card>
+        )}
+
+        {section === 'ask' && (
+          <Card>
+            <Text style={[styles.title, { color: palette.text }]}>Ask Verde answers with</Text>
+            <View style={styles.row}>
               <Chip
-                key={t.mode}
-                label={t.label}
-                selected={settings.themeMode === t.mode}
-                accessibilityLabel={`${t.label} theme`}
-                onPress={() => update({ themeMode: t.mode })}
+                label="Llama 3.2 1B on phone"
+                selected={settings.engine === 'phone'}
+                onPress={() => update({ engine: 'phone' })}
               />
-            ))}
-          </View>
-          <Body muted style={{ marginTop: 10 }}>
-            System follows your phone. Your choice is remembered.
-          </Body>
-        </Card>
-
-        <Card>
-          <Text style={[styles.title, { color: palette.text }]}>Ask Verde answers with</Text>
-          <View style={styles.row}>
-            <Chip
-              label="📱 Llama 3.2 1B on phone"
-              selected={settings.engine === 'phone'}
-              onPress={() => update({ engine: 'phone' })}
-            />
-            <Chip
-              label="🦙 Llama on the Pi"
-              selected={settings.engine === 'pi'}
-              onPress={() => update({ engine: 'pi' })}
-            />
-            <Chip
-              label="📱 Built-in answers"
-              selected={settings.engine === 'builtin'}
-              onPress={() => update({ engine: 'builtin' })}
-            />
-          </View>
-          <Body muted style={{ marginTop: 10 }}>
-            Llama 3.1 8B on the Pi writes fuller answers but needs your Wi-Fi. Llama 3.2 1B runs on this phone, offline.
-            Built-in answers are the checked facts as they are.
-          </Body>
-          {settings.engine === 'phone' && (
-            <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
-              {describeLlm(brain.llm)}
-            </Text>
-          )}
-        </Card>
-
-        <Card>
-          <Text style={[styles.title, { color: palette.text }]}>Scan mode</Text>
-          <View style={styles.row}>
-            {SCAN_MODES.map((o) => (
               <Chip
-                key={o.mode}
-                label={o.label}
-                selected={settings.scanMode === o.mode}
-                onPress={() => update({ scanMode: o.mode })}
+                label="Llama on the Pi"
+                selected={settings.engine === 'pi'}
+                onPress={() => update({ engine: 'pi' })}
               />
-            ))}
-          </View>
-          <Body muted style={{ marginTop: 10 }}>
-            Phone mode: your phone takes the photo and the scan model on this phone checks it, with no Wi-Fi needed. Pi
-            mode: the Raspberry Pi camera takes the photo and the Pi checks it. On the Scan screen, hold the mode button to
-            switch.
-          </Body>
-          {settings.scanMode === 'phone' && (
-            <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
-              {describeLocalScan(localScan)}
-            </Text>
-          )}
-        </Card>
-
-        <Card>
-          <Text style={[styles.title, { color: palette.text }]}>WhatsApp answers with</Text>
-          <View style={styles.row}>
-            <Chip
-              label="📱 Phone · Llama 3.2 1B"
-              selected={settings.whatsappBrain === 'phone'}
-              onPress={() => chooseBrain('phone')}
-            />
-            <Chip
-              label="🦙 Pi · Llama 3.1 8B"
-              selected={settings.whatsappBrain === 'pi'}
-              onPress={() => chooseBrain('pi')}
-            />
-          </View>
-          {brainNote && (
-            <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
-              {brainNote}
-            </Text>
-          )}
-          {settings.whatsappBrain === 'phone' && (
-            <>
-              <Text style={[styles.report, { color: palette.text }]}>{describeLlm(brain.llm)}</Text>
+              <Chip
+                label="Built-in answers"
+                selected={settings.engine === 'builtin'}
+                onPress={() => update({ engine: 'builtin' })}
+              />
+            </View>
+            <Body muted style={{ marginTop: 10 }}>
+              Llama 3.1 8B on the Pi writes fuller answers but needs your Wi-Fi. Llama 3.2 1B runs on this phone, offline.
+              Built-in answers are the checked facts as they are.
+            </Body>
+            {settings.engine === 'phone' && (
               <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
-                {workerLine(brain.worker.state, brain.worker.answered, brain.worker.error)}
+                {describeLlm(brain.llm)}
               </Text>
-              {backgroundLine(brain.background.state, brain.background.reason) && (
-                <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
-                  {backgroundLine(brain.background.state, brain.background.reason)}
-                </Text>
-              )}
-            </>
-          )}
-          <Body muted style={{ marginTop: 10 }}>
-            The Pi always receives the WhatsApp message and checks it is safe. In Phone mode it hands the question to this
-            app, which answers with Llama 3.2 1B even while you are in WhatsApp. If the phone is off or the app was closed,
-            WhatsApp gets the checked answer instead.
-          </Body>
-        </Card>
+            )}
+          </Card>
+        )}
 
-        <Card>
-          <Text style={[styles.title, { color: palette.text }]}>Raspberry Pi</Text>
-          <Text style={[styles.label, { color: palette.textMuted }]}>Address</Text>
-          <TextInput
-            accessibilityLabel="Pi address"
-            value={address}
-            onChangeText={setAddress}
-            onBlur={save}
-            placeholder="e.g. 10.230.101.96"
-            placeholderTextColor={palette.textMuted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="numbers-and-punctuation"
-            style={inputStyle}
-          />
-          <Text style={[styles.label, { color: palette.textMuted }]}>Llama token</Text>
-          <View style={styles.tokenRow}>
+        {section === 'scan' && (
+          <Card>
+            <Text style={[styles.title, { color: palette.text }]}>Scan: photo from</Text>
+            <View style={styles.row}>
+              <Chip label="Phone camera" selected={settings.cameraSource === 'phone'} onPress={() => update({ cameraSource: 'phone' })} />
+              <Chip label="Pi camera" selected={settings.cameraSource === 'pi'} onPress={() => update({ cameraSource: 'pi' })} />
+            </View>
+            <Text style={[styles.title, { color: palette.text, marginTop: 16 }]}>Scan: checked by</Text>
+            <View style={styles.row}>
+              <Chip label="Phone model" selected={settings.modelSource === 'phone'} onPress={() => update({ modelSource: 'phone' })} />
+              <Chip label="Pi model" selected={settings.modelSource === 'pi'} onPress={() => update({ modelSource: 'pi' })} />
+            </View>
+            <Body muted style={{ marginTop: 10 }}>
+              Any pair works: the phone camera or the Raspberry Pi camera takes the photo, and the scan model on this phone or
+              the one on the Pi checks it. Phone camera with phone model needs no Wi-Fi. On the Scan screen, hold either button
+              to switch it.
+            </Body>
+            {settings.modelSource === 'phone' && (
+              <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                {describeLocalScan(localScan)}
+              </Text>
+            )}
+          </Card>
+        )}
+
+        {section === 'whatsapp' && (
+          <Card>
+            <Text style={[styles.title, { color: palette.text }]}>WhatsApp answers with</Text>
+            <View style={styles.row}>
+              <Chip
+                label="Phone · Llama 3.2 1B"
+                selected={settings.whatsappBrain === 'phone'}
+                onPress={() => chooseBrain('phone')}
+              />
+              <Chip
+                label="Pi · Llama 3.1 8B"
+                selected={settings.whatsappBrain === 'pi'}
+                onPress={() => chooseBrain('pi')}
+              />
+            </View>
+            {brainNote && (
+              <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                {brainNote}
+              </Text>
+            )}
+            {settings.whatsappBrain === 'phone' && (
+              <>
+                <Text style={[styles.report, { color: palette.text }]}>{describeLlm(brain.llm)}</Text>
+                <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                  {workerLine(brain.worker.state, brain.worker.answered, brain.worker.error)}
+                </Text>
+                {backgroundLine(brain.background.state, brain.background.reason) && (
+                  <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                    {backgroundLine(brain.background.state, brain.background.reason)}
+                  </Text>
+                )}
+              </>
+            )}
+            <Body muted style={{ marginTop: 10 }}>
+              The Pi always receives the WhatsApp message and checks it is safe. In Phone mode it hands the question to this
+              app, which answers with Llama 3.2 1B even while you are in WhatsApp. If the phone is off or the app was closed,
+              WhatsApp gets the checked answer instead.
+            </Body>
+          </Card>
+        )}
+
+        {section === 'pi' && (
+          <Card>
+            <Text style={[styles.title, { color: palette.text }]}>Raspberry Pi</Text>
+            <Text style={[styles.label, { color: palette.textMuted }]}>Address</Text>
             <TextInput
-              accessibilityLabel="Llama token"
-              value={token}
-              onChangeText={setToken}
+              accessibilityLabel="Pi address"
+              value={address}
+              onChangeText={setAddress}
               onBlur={save}
-              placeholder="from ~/.verde_llama_token on the Pi"
+              placeholder="e.g. 10.230.101.96"
               placeholderTextColor={palette.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
-              secureTextEntry={!showToken}
-              style={[...inputStyle, { flex: 1 }]}
+              keyboardType="numbers-and-punctuation"
+              style={inputStyle}
             />
-            <Chip label={showToken ? 'Hide' : 'Show'} onPress={() => setShowToken((s) => !s)} />
-          </View>
-          <View style={{ marginTop: 14 }}>
-            <Button label="Test connection" kind="secondary" loading={testing} onPress={test} />
-          </View>
-          {report && (
-            <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
-              {report}
-            </Text>
-          )}
-          <Body muted style={{ marginTop: 10 }}>
-            The Pi's address changes when it joins a new Wi-Fi or hotspot. Run `hostname -I` on the Pi to see it.
-          </Body>
-        </Card>
+            <Text style={[styles.label, { color: palette.textMuted }]}>Llama token</Text>
+            <View style={styles.tokenRow}>
+              <TextInput
+                accessibilityLabel="Llama token"
+                value={token}
+                onChangeText={setToken}
+                onBlur={save}
+                placeholder="from ~/.verde_llama_token on the Pi"
+                placeholderTextColor={palette.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry={!showToken}
+                style={[...inputStyle, { flex: 1 }]}
+              />
+              <Chip label={showToken ? 'Hide' : 'Show'} onPress={() => setShowToken((s) => !s)} />
+            </View>
+            <View style={{ marginTop: 14 }}>
+              <Button label="Test connection" kind="secondary" loading={testing} onPress={test} />
+            </View>
+            {report && (
+              <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                {report}
+              </Text>
+            )}
+            <Body muted style={{ marginTop: 10 }}>
+              The Pi's address changes when it joins a new Wi-Fi or hotspot. Run `hostname -I` on the Pi to see it.
+            </Body>
+          </Card>
+        )}
       </ScrollView>
     </Screen>
   );
@@ -295,4 +313,4 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
   tokenRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   report: { marginTop: 12, fontSize: 14, lineHeight: 22 },
-});
+});

@@ -14,7 +14,8 @@ import {
   View,
 } from 'react-native';
 import { ask } from '../api/llama';
-import { Chip, H1, Screen } from '../components/ui';
+import { BrandHeader } from '../components/BrandHeader';
+import { Chip, Screen } from '../components/ui';
 import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
 import { Engine, useSettings } from '../state/settings';
 import type { TabParams } from '../../App';
@@ -28,9 +29,9 @@ interface Msg {
 
 const NEXT_ENGINE: Record<Engine, Engine> = { phone: 'pi', pi: 'builtin', builtin: 'phone' };
 const ENGINE_CHIP: Record<Engine, string> = {
-  phone: '📱 Phone · Llama 3.2 1B',
-  pi: '🦙 Pi · Llama 3.1 8B',
-  builtin: '📱 On phone · built-in',
+  phone: 'Phone · Llama 3.2 1B',
+  pi: 'Pi · Llama 3.1 8B',
+  builtin: 'Built-in answers',
 };
 const ENGINE_SPOKEN: Record<Engine, string> = {
   phone: 'Llama 3.2 1B on this phone',
@@ -101,7 +102,7 @@ export function AskScreen({ route, navigation }: Props) {
   return (
     <Screen>
       <View style={styles.header}>
-        <H1>Ask Verde</H1>
+        <BrandHeader title="Ask Verde" subtitle="Where does it go?" />
         <Chip
           selected
           label={ENGINE_CHIP[engine]}
@@ -187,15 +188,7 @@ function Bubble({ msg }: { msg: Msg }) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 8,
-    gap: 8,
-  },
+  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8, gap: 10, alignItems: 'flex-start' },
   list: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   bubbleWrap: { gap: 4 },
   bubble: { maxWidth: '86%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },

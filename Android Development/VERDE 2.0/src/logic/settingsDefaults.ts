@@ -1,46 +1,69 @@
-// The settings the app saves on the phone, their defaults (Phone mode first everywhere) and the one-time
+// The settings the app saves on the phone, their defaults (Phone first everywhere) and the one-time
 // reset that moves phones with older saved settings onto those defaults. No React Native in here, so tests can run it.
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type Engine = 'pi' | 'phone' | 'builtin';
 export type WhatsAppBrain = 'pi' | 'phone';
-export type ScanMode = 'phone' | 'pi'; // Phone mode: phone camera + phone model. Pi mode: Pi camera + Pi model.
+/** Where something happens: on this phone or on the Raspberry Pi. */
+export type Source = 'phone' | 'pi';
+/** The pages the Account screen opens for each group of settings. */
+export type SettingsSection = 'theme' | 'scan' | 'ask' | 'whatsapp' | 'pi';
 
 export interface Settings {
   piAddress: string; // e.g. 10.230.101.96  (no http://, no port)
   llamaToken: string;
   engine: Engine; // 'phone' = Llama 3.2 1B on this phone (default), 'pi' = Llama 3.1 8B on the Pi, 'builtin' = checked answers
   whatsappBrain: WhatsAppBrain; // who answers WhatsApp: this phone (Llama 3.2 1B, default) or the Pi (Llama 3.1 8B)
-  scanMode: ScanMode; // 'phone' by default
+  cameraSource: Source; // Scan: who takes the photo. 'phone' by default
+  modelSource: Source; // Scan: who checks the photo (which EfficientNet runs). 'phone' by default
   themeMode: ThemeMode;
-  modesVersion: number; // 2 = the Phone-mode-first defaults have been applied once
+  modesVersion: number; // 3 = the Phone-first defaults and the separate camera/model choice are in place
   relaySynced: boolean; // true once the Pi has been told that WhatsApp answers in Phone mode
+  phoneStopped: boolean; // true after Stop on the notification: Llama stays off on this phone until you start it again
+  userName: string; // shown in the Profile greeting. Kept on this phone only
+  userEmail: string; // optional, kept on this phone only
 }
 
-/** Bump when the defaults for the modes change, so phones that already saved settings get reset once. */
-export const MODES_VERSION = 2;
+/** Bump when the defaults for the modes change, so phones that already saved settings get moved once. */
+export const MODES_VERSION = 3;
 
 export const DEFAULTS: Settings = {
   piAddress: '',
   llamaToken: '',
   engine: 'phone',
   whatsappBrain: 'phone',
-  scanMode: 'phone',
+  cameraSource: 'phone',
+  modelSource: 'phone',
   themeMode: 'system',
   modesVersion: MODES_VERSION,
   relaySynced: false,
+  phoneStopped: false,
+  userName: '',
+  userEmail: '',
 };
 
-/** Saved settings from an older build keep the address, token and theme, but get the Phone-mode defaults once. */
-export function migrateSettings(saved: Partial<Settings> & { photoScan?: unknown }): Settings {
-  const { photoScan: _old, ...rest } = saved;
+type Saved = Partial<Settings> & { photoScan?: unknown; scanMode?: unknown };
+
+/**
+ * Saved settings from an older build keep the Pi address, token and theme.
+ *  - Before version 2 (Pi first): the modes are reset to Phone once.
+ *  - Version 2 had a single scan mode: it becomes both the camera and the model choice.
+ */
+export function migrateSettings(saved: Saved): Settings {
+  const { photoScan: _photoScan, scanMode, ...rest } = saved;
   const merged: Settings = { ...DEFAULTS, ...rest };
-  if (saved.modesVersion !== MODES_VERSION) {
+  if (saved.modesVersion === MODES_VERSION) return merged;
+  if (saved.modesVersion === 2) {
+    const both: Source = scanMode === 'pi' ? 'pi' : 'phone';
+    merged.cameraSource = both;
+    merged.modelSource = both;
+  } else {
     merged.engine = DEFAULTS.engine;
     merged.whatsappBrain = DEFAULTS.whatsappBrain;
-    merged.scanMode = DEFAULTS.scanMode;
-    merged.modesVersion = MODES_VERSION;
+    merged.cameraSource = DEFAULTS.cameraSource;
+    merged.modelSource = DEFAULTS.modelSource;
     merged.relaySynced = false;
   }
+  merged.modesVersion = MODES_VERSION;
   return merged;
 }

@@ -1,7 +1,9 @@
-// Scan: two modes, switched by holding the mode button.
-//   Phone mode (default): the phone camera or gallery takes the photo, the scan model on this phone checks it.
-//   Pi mode: the Pi camera takes the photo (or a gallery photo is sent to the Pi) and the Pi model checks it.
-// Home opens this screen from the green "Scan an item" card.
+// Scan: the camera and the model are switched separately (hold either button), so there are four pairs.
+//   Phone camera + phone model (default): works with no Wi-Fi.
+//   Phone camera + Pi model:  the phone sends the photo to the Pi.
+//   Pi camera + phone model:  the Pi takes the photo, the phone fetches it and checks it.
+//   Pi camera + Pi model:     the Pi does both.
+// Home opens this screen from the green "Scan an item" card. A gallery photo is checked by whichever model is chosen.
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
@@ -10,24 +12,48 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { classifyPhoto, ScanOutcome, scanWithPiCamera } from '../api/pi';
 import { PiError } from '../api/http';
-import { ModeSwitch } from '../components/ModeSwitch';
+import { BrandHeader } from '../components/BrandHeader';
+import { Icon } from '../components/Icon';
+import { type Choice, ModeSwitch } from '../components/ModeSwitch';
 import { PiPreview } from '../components/PiPreview';
 import { type PickedPhoto } from '../scan/photo';
 import { describeLocalScan, useLocalScan } from '../scan/LocalScan';
 import { Body, Button, Card, Screen, StatusPill } from '../components/ui';
 import { piLabel, usePiStatus } from '../components/usePiStatus';
-import { useSettings } from '../state/settings';
+import { useHistory } from '../state/history';
+import { type Source, useSettings } from '../state/settings';
 import type { TabParams } from '../../App';
 import { ResultScreen } from './ResultScreen';
 
 type Props = BottomTabScreenProps<TabParams, 'Scan'>;
+
+const CAMERA_CHOICES: [Choice, Choice] = [
+  { value: 'phone', icon: 'phone', title: 'Phone camera' },
+  { value: 'pi', icon: 'chip', title: 'Pi camera' },
+];
+const MODEL_CHOICES: [Choice, Choice] = [
+  { value: 'phone', icon: 'phone', title: 'Phone model' },
+  { value: 'pi', icon: 'chip', title: 'Pi model' },
+];
+
+const flip = (s: Source): Source => (s === 'phone' ? 'pi' : 'phone');
+
+function summaryLine(camera: Source, model: Source): string {
+  if (camera === 'phone' && model === 'phone') return 'Your phone takes the photo and checks it. No Wi-Fi needed.';
+  if (camera === 'phone') return 'Your phone takes the photo and sends it to the Pi to check.';
+  if (model === 'phone') return 'The Pi takes the photo and your phone checks it.';
+  return 'The Pi takes the photo and checks it.';
+}
 
 export function ScanScreen({ navigation }: Props) {
   const { settings, update, palette } = useSettings();
   const { state, refresh } = usePiStatus();
   const isFocused = useIsFocused();
   const local = useLocalScan();
-  const mode = settings.scanMode;
+  const history = useHistory();
+  const camera = settings.cameraSource;
+  const model = settings.modelSource;
+  const usesPi = camera === 'pi' || model === 'pi';
   const [busy, setBusy] = useState<null | 'scan' | 'gallery'>(null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
@@ -40,25 +66,40 @@ export function ScanScreen({ navigation }: Props) {
     }
   }, [isFocused]);
 
-  function switchMode() {
-    setError(null);
-    update({ scanMode: mode === 'phone' ? 'pi' : 'phone' });
+  /** The Pi took the photo but the phone is the one checking: fetch it from the Pi and run the phone model on it. */
+  async function checkPiPhotoOnPhone(photoUri: string): Promise<ScanOutcome> {
+    let jpeg: Uint8Array;
+    try {
+      const res = await fetch(photoUri);
+      if (!res.ok) throw new Error('bad status');
+      jpeg = new Uint8Array(await res.arrayBuffer());
+    } catch {
+      throw new PiError("Couldn't get the photo from the Pi.", 'photo');
+    }
+    return local.classifyPhoto({ uri: photoUri, orientation: 1, jpeg });
+  }
+
+  /** Show the answer and keep it in the scan history on this phone. */
+  function finish(result: ScanOutcome) {
+    history.addScanResult(result);
+    setOutcome(result);
   }
 
   async function run(kind: 'scan' | 'gallery') {
     setError(null);
     setBusy(kind);
     try {
-      if (mode === 'pi' && kind === 'scan') {
-        setOutcome(await scanWithPiCamera(settings.piAddress));
+      if (kind === 'scan' && camera === 'pi') {
+        const fromPi = await scanWithPiCamera(settings.piAddress);
+        finish(model === 'pi' || !fromPi.photoUri ? fromPi : await checkPiPhotoOnPhone(fromPi.photoUri));
       } else {
         const photo = await takeOrPick(kind === 'scan' ? 'phone' : 'gallery');
         if (!photo) return; // person cancelled
-        setOutcome(mode === 'phone' ? await local.classifyPhoto(photo) : await classifyPhoto(settings.piAddress, photo.uri));
+        finish(model === 'phone' ? await local.classifyPhoto(photo) : await classifyPhoto(settings.piAddress, photo.uri));
       }
     } catch (e) {
       setError(e instanceof PiError || e instanceof Error ? e.message : 'Something went wrong.');
-      if (mode === 'pi') refresh();
+      if (usesPi) refresh();
     } finally {
       setBusy(null);
     }
@@ -79,40 +120,35 @@ export function ScanScreen({ navigation }: Props) {
     );
   }
 
-  const piDown = mode === 'pi' && (state === 'offline' || state === 'unset');
+  const piDown = usesPi && (state === 'offline' || state === 'unset');
   const modelReady = local.status === 'ready';
+  const phoneModelNotReady = model === 'phone' && !modelReady;
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to Home"
-            onPress={() => navigation.navigate('Home')}
-            style={styles.back}
-          >
-            <Text style={{ color: palette.text, fontSize: 28, fontWeight: '700' }}>‹</Text>
-            <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
-              Scan
-            </Text>
-          </Pressable>
-          {mode === 'pi' ? (
-            <StatusPill state={state} label={piLabel(state)} />
-          ) : (
-            <StatusPill
-              state={modelReady ? 'online' : local.status === 'error' || local.status === 'unavailable' ? 'offline' : 'checking'}
-              label={modelReady ? 'Works offline' : 'Getting ready…'}
-            />
-          )}
-        </View>
+        <BrandHeader
+          title="Scan"
+          onBack={() => navigation.navigate('Home')}
+          backLabel="Back to Home"
+          right={
+            usesPi ? (
+              <StatusPill state={state} label={piLabel(state)} />
+            ) : (
+              <StatusPill
+                state={modelReady ? 'online' : local.status === 'error' || local.status === 'unavailable' ? 'offline' : 'checking'}
+                label={modelReady ? 'Works offline' : 'Getting ready…'}
+              />
+            )
+          }
+        />
 
-        {mode === 'pi' ? (
+        {camera === 'pi' ? (
           // What the Pi camera sees right now (only while this screen is open and the Pi is online)
           <PiPreview address={settings.piAddress} active={isFocused && state === 'online'} />
         ) : (
           <Card style={styles.phoneView}>
-            <Text style={{ fontSize: 40 }}>📱</Text>
+            <Icon name="phone" size={40} color={palette.textMuted} />
             <Text style={{ color: palette.text, fontSize: 16, fontWeight: '700', marginTop: 8 }}>Phone camera</Text>
             <Body muted style={{ textAlign: 'center', marginTop: 4 }}>
               Tap Scan and your phone camera opens. Keep the item in the middle of the picture.
@@ -120,12 +156,41 @@ export function ScanScreen({ navigation }: Props) {
           </Card>
         )}
 
-        <ModeSwitch mode={mode} onSwitch={switchMode} disabled={busy !== null} />
+        <Card style={styles.route}>
+          <View style={styles.routeItem}>
+            <Icon name={camera === 'phone' ? 'phone' : 'chip'} size={18} color={palette.accent} />
+            <Text style={{ color: palette.text, fontSize: 13 }}>{camera === 'phone' ? 'Phone camera' : 'Pi camera'}</Text>
+          </View>
+          <Icon name="arrow" size={18} color={palette.textMuted} />
+          <View style={styles.routeItem}>
+            <Icon name={model === 'phone' ? 'phone' : 'chip'} size={18} color={palette.accent} />
+            <Text style={{ color: palette.text, fontSize: 13 }}>{model === 'phone' ? 'Phone model' : 'Pi model'}</Text>
+          </View>
+        </Card>
+
+        <ModeSwitch
+          label="Photo from"
+          value={camera}
+          choices={CAMERA_CHOICES}
+          disabled={busy !== null}
+          onSwitch={() => {
+            setError(null);
+            update({ cameraSource: flip(camera) });
+          }}
+        />
+        <ModeSwitch
+          label="Checked by"
+          value={model}
+          choices={MODEL_CHOICES}
+          disabled={busy !== null}
+          onSwitch={() => {
+            setError(null);
+            update({ modelSource: flip(model) });
+          }}
+        />
 
         <Text accessibilityLiveRegion="polite" style={[styles.summary, { color: palette.textMuted }]}>
-          {mode === 'phone'
-            ? `${modelReady ? 'Your phone takes the photo and the phone model checks it. No Wi-Fi needed.' : describeLocalScan(local)}`
-            : 'The Pi camera takes the photo and the Pi model checks it.'}
+          {phoneModelNotReady ? describeLocalScan(local) : summaryLine(camera, model)}
         </Text>
 
         <View style={styles.actions}>
@@ -136,11 +201,11 @@ export function ScanScreen({ navigation }: Props) {
             onPress={() => run('gallery')}
             style={[styles.gallery, { backgroundColor: palette.surfaceAlt, borderColor: palette.border, opacity: busy ? 0.55 : 1 }]}
           >
-            {busy === 'gallery' ? <ActivityIndicator color={palette.text} /> : <Text style={{ fontSize: 22 }}>🖼️</Text>}
+            {busy === 'gallery' ? <ActivityIndicator color={palette.text} /> : <Icon name="img" size={24} color={palette.text} />}
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={mode === 'pi' ? 'Scan with the Pi camera' : 'Scan with this phone'}
+            accessibilityLabel={camera === 'pi' ? 'Scan with the Pi camera' : 'Scan with this phone'}
             disabled={busy !== null}
             onPress={() => run('scan')}
             style={[styles.shutterRing, { borderColor: palette.accent, opacity: busy ? 0.7 : 1 }]}
@@ -158,9 +223,9 @@ export function ScanScreen({ navigation }: Props) {
 
         {busy && (
           <Text style={[styles.hint, { color: palette.textMuted }]}>
-            {mode === 'pi' && busy === 'scan'
+            {busy === 'scan' && camera === 'pi'
               ? 'The Pi is taking a photo… about 4 seconds.'
-              : mode === 'pi'
+              : model === 'pi'
                 ? 'Sending the photo to the Pi…'
                 : 'Checking the photo on this phone…'}
           </Text>
@@ -169,7 +234,7 @@ export function ScanScreen({ navigation }: Props) {
         {piDown && !error && (
           <Card style={{ borderColor: palette.warning }}>
             <Text style={{ color: palette.text, fontWeight: '700', marginBottom: 4 }}>The Pi isn't reachable</Text>
-            <Body>Pi mode needs the Raspberry Pi. Hold the mode button above to switch to Phone mode, which works without it.</Body>
+            <Body>Hold the buttons above to switch the camera and the model to the phone, which works without the Pi.</Body>
           </Card>
         )}
 
@@ -179,14 +244,25 @@ export function ScanScreen({ navigation }: Props) {
               Couldn't scan
             </Text>
             <Body>{error}</Body>
-            <View style={{ marginTop: 12, gap: 8 }}>
-              {mode === 'pi' && (
-                <Button kind="secondary" label="Switch to Phone mode" onPress={switchMode} />
-              )}
-              {mode === 'pi' && (state === 'unset' || state === 'offline') && (
-                <Button kind="secondary" label="Open Me (Pi address)" onPress={() => navigation.navigate('Me')} />
-              )}
-            </View>
+            {usesPi && (
+              <View style={{ marginTop: 12, gap: 8 }}>
+                <Button
+                  kind="secondary"
+                  label="Use the phone for both"
+                  onPress={() => {
+                    setError(null);
+                    update({ cameraSource: 'phone', modelSource: 'phone' });
+                  }}
+                />
+                {(state === 'unset' || state === 'offline') && (
+                  <Button
+                    kind="secondary"
+                    label="Open settings (Pi address)"
+                    onPress={() => navigation.navigate('Settings', { section: 'pi' })}
+                  />
+                )}
+              </View>
+            )}
           </Card>
         )}
       </ScrollView>
@@ -213,12 +289,11 @@ function toPhoto(res: ImagePicker.ImagePickerResult): PickedPhoto | null {
 }
 
 const styles = StyleSheet.create({
-  pad: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 30, gap: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.3 },
-  phoneView: { height: 220, alignItems: 'center', justifyContent: 'center' },
-  summary: { textAlign: 'center', fontSize: 14, minHeight: 20 },
+  pad: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 30, gap: 12 },
+  phoneView: { height: 200, alignItems: 'center', justifyContent: 'center' },
+  route: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 10 },
+  routeItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  summary: { textAlign: 'center', fontSize: 13, minHeight: 18 },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 },
   gallery: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   spacer: { width: 52, height: 52 },

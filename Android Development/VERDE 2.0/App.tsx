@@ -5,24 +5,43 @@ import React, { useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TabBar } from './src/components/TabBar';
 import { PhoneBrainProvider } from './src/phone/PhoneBrain';
+import { AccountScreen } from './src/screens/AccountScreen';
 import { AskScreen } from './src/screens/AskScreen';
+import { FeedbackScreen } from './src/screens/FeedbackScreen';
+import { HelpScreen } from './src/screens/HelpScreen';
+import { HistoryScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { InfoScreen } from './src/screens/InfoScreen';
 import { LocalScanProvider } from './src/scan/LocalScan';
-import { BinDaysScreen, MapScreen } from './src/screens/PlaceholderScreens';
+import { BinDaysScreen, ExampleScreen, MapScreen } from './src/screens/PlaceholderScreens';
+import { ProfileScreen } from './src/screens/ProfileScreen';
+import { ReportScreen } from './src/screens/ReportScreen';
 import { ScanScreen } from './src/screens/ScanScreen';
+import { ScoreScreen } from './src/screens/ScoreScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
-import { SettingsProvider, useSettings } from './src/state/settings';
+import { HistoryProvider } from './src/state/history';
+import { type SettingsSection, SettingsProvider, useSettings } from './src/state/settings';
 import { useRelayDefault } from './src/state/useRelayDefault';
 
-// Home, Map, Bin days and Me are the four tabs in the bottom bar. Scan and Ask are opened from Home (they are
-// screens in the same navigator, but the bar doesn't list them and keeps Home lit).
+// Home, Map, Bin days and Profile are the four tabs in the bottom bar. Every other screen is in the same navigator
+// but the bar doesn't list it: Scan and Ask are opened from Home (Home stays lit), and Account, Settings, History,
+// Score, Help, Report, Feedback, Example and Info are opened from Profile (Profile stays lit).
 export type TabParams = {
   Home: undefined;
   Scan: undefined;
   Ask: { prefill?: string } | undefined;
   Map: undefined;
   BinDays: undefined;
-  Me: undefined;
+  Profile: undefined;
+  Account: undefined;
+  Settings: { section?: SettingsSection } | undefined;
+  History: undefined;
+  Score: undefined;
+  Help: undefined;
+  Report: undefined;
+  Feedback: undefined;
+  Example: { kind: 'discounts' | 'inbox' };
+  Info: { kind: 'legal' | 'about' };
 };
 
 const Tab = createBottomTabNavigator<TabParams>();
@@ -55,7 +74,7 @@ function Shell() {
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
       <Tab.Navigator
         initialRouteName="Home"
-        backBehavior="firstRoute"
+        backBehavior="history"
         tabBar={(props) => <TabBar {...props} />}
         screenOptions={{ headerShown: false }}
       >
@@ -64,7 +83,16 @@ function Shell() {
         <Tab.Screen name="Ask" component={AskScreen} />
         <Tab.Screen name="Map" component={MapScreen} />
         <Tab.Screen name="BinDays" component={BinDaysScreen} />
-        <Tab.Screen name="Me" component={SettingsScreen} />
+        <Tab.Screen name="Profile" component={ProfileScreen} />
+        <Tab.Screen name="Account" component={AccountScreen} />
+        <Tab.Screen name="Settings" component={SettingsScreen} />
+        <Tab.Screen name="History" component={HistoryScreen} />
+        <Tab.Screen name="Score" component={ScoreScreen} />
+        <Tab.Screen name="Help" component={HelpScreen} />
+        <Tab.Screen name="Report" component={ReportScreen} />
+        <Tab.Screen name="Feedback" component={FeedbackScreen} />
+        <Tab.Screen name="Example" component={ExampleScreen} initialParams={{ kind: 'discounts' }} />
+        <Tab.Screen name="Info" component={InfoScreen} initialParams={{ kind: 'about' }} />
       </Tab.Navigator>
     </NavigationContainer>
   );
@@ -74,11 +102,13 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SettingsProvider>
-        <PhoneBrainProvider>
-          <LocalScanProvider>
-            <Shell />
-          </LocalScanProvider>
-        </PhoneBrainProvider>
+        <HistoryProvider>
+          <PhoneBrainProvider>
+            <LocalScanProvider>
+              <Shell />
+            </LocalScanProvider>
+          </PhoneBrainProvider>
+        </HistoryProvider>
       </SettingsProvider>
     </SafeAreaProvider>
   );

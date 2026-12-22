@@ -11,6 +11,17 @@ import { DEFAULTS, migrateSettings, type Settings, type ThemeMode } from '../log
 
 const KEY = 'verde.settings.v1';
 
+/** For "Stop" on the notification when no screen is open to hear it: write the setting straight to storage. */
+export async function markPhoneStoppedInStorage(): Promise<void> {
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    const next = migrateSettings(raw ? JSON.parse(raw) : {});
+    await AsyncStorage.setItem(KEY, JSON.stringify({ ...next, phoneStopped: true }));
+  } catch {
+    // nothing more to do: the service is stopped either way
+  }
+}
+
 interface Ctx {
   settings: Settings;
   loaded: boolean;
@@ -63,4 +74,4 @@ export function useSettings(): Ctx {
   const ctx = useContext(SettingsContext);
   if (!ctx) throw new Error('useSettings must be used inside <SettingsProvider>');
   return ctx;
-}
+}
