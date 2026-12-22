@@ -17,6 +17,7 @@ export interface ScanResult {
 export interface ScanOutcome {
   result: ScanResult;
   roundTripMs: number;
+  photoUri?: string; // the photo that was classified (shown on the Result screen)
 }
 
 const CLASSIFIER_PORT = 5000;
@@ -24,6 +25,11 @@ const CLASSIFIER_PORT = 5000;
 function base(address: string): string {
   if (!address) throw new PiError('Set the Pi address in Settings first.', 'not_set');
   return `http://${address}:${CLASSIFIER_PORT}`;
+}
+
+/** A fresh still from the Pi camera's live preview (the Scan screen refreshes it). */
+export function snapshotUrl(address: string): string {
+  return `${base(address)}/snapshot?t=${Date.now()}`;
 }
 
 /** True if the Pi answers /health with status "ok". */
@@ -40,7 +46,8 @@ export async function isPiOnline(address: string): Promise<boolean> {
 export async function scanWithPiCamera(address: string): Promise<ScanOutcome> {
   const start = Date.now();
   const result = await fetchJson<ScanResult>(`${base(address)}/scan`, { method: 'POST', timeoutMs: 30000 });
-  return { result, roundTripMs: Date.now() - start };
+  // The Pi keeps the photo it just scanned, so the Result screen can show it.
+  return { result, roundTripMs: Date.now() - start, photoUri: `${base(address)}/last_scan?t=${Date.now()}` };
 }
 
 /** Send a photo from the phone to the Pi and classify it there. */
@@ -60,5 +67,5 @@ export async function classifyPhoto(address: string, photoUri: string): Promise<
     body: photo,
     timeoutMs: 30000,
   });
-  return { result, roundTripMs: Date.now() - start };
+  return { result, roundTripMs: Date.now() - start, photoUri };
 }

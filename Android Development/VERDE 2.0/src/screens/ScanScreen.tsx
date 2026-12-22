@@ -4,11 +4,13 @@
 //   - a photo from the phone's gallery (POST /classify)
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { useIsFocused } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { classifyPhoto, ScanOutcome, scanWithPiCamera } from '../api/pi';
 import { PiError } from '../api/http';
+import { PiPreview } from '../components/PiPreview';
 import { Body, Button, Card, H1, Screen, StatusPill } from '../components/ui';
 import { piLabel, usePiStatus } from '../components/usePiStatus';
 import { useSettings } from '../state/settings';
@@ -20,6 +22,7 @@ type Props = BottomTabScreenProps<TabParams, 'Scan'>;
 export function ScanScreen({ navigation }: Props) {
   const { settings, palette } = useSettings();
   const { state, refresh } = usePiStatus();
+  const isFocused = useIsFocused();
   const [busy, setBusy] = useState<null | 'pi' | 'phone' | 'gallery'>(null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
@@ -65,6 +68,9 @@ export function ScanScreen({ navigation }: Props) {
         <StatusPill state={state} label={piLabel(state)} />
       </View>
       <Body muted>Point at an item and I'll tell you which bin it goes in.</Body>
+
+      {/* What the Pi camera sees right now (only while this screen is open and the Pi is online) */}
+      <PiPreview address={settings.piAddress} active={isFocused && state === 'online'} />
 
       <View style={styles.actions}>
         <Button

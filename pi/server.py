@@ -2,6 +2,8 @@
 server.py - VERDE Pi backend
   GET  /health    - is the server up?
   GET  /stream    - live MJPEG preview from the Pi camera
+  GET  /snapshot  - one preview frame (the app refreshes it for its live view)
+  GET  /last_scan - the photo used for the most recent /scan
   POST /scan      - capture a photo with the Pi camera, classify it, return the result
   POST /classify  - classify a photo uploaded by the phone app, return the result
 """
@@ -29,6 +31,9 @@ PHONE_DIR = SAVE_DIR / "phone"
 # The lock makes a second request wait instead of calling the model at the same time.
 classify_lock = threading.Lock()
 
+# The photo behind the most recent /scan, kept in memory so the app can show it.
+last_scan_jpeg = None
+
 
 @app.get("/health")
 def health():
@@ -52,8 +57,26 @@ def stream():
     return Response(frames(), mimetype="multipart/x-mixed-replace; boundary=frame")
 
 
+@app.get("/snapshot")
+def snapshot():
+    # WHY: the phone app shows the live view by asking for one frame about twice
+    # a second. A plain image is far easier for an app than the endless /stream.
+    frame = camera.latest_preview_frame()
+    if frame is None:
+        return jsonify(error="no preview frame yet"), 503
+    return Response(frame, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/last_scan")
+def last_scan():
+    if last_scan_jpeg is None:
+        return jsonify(error="no scan yet"), 404
+    return Response(last_scan_jpeg, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
 @app.post("/scan")
 def scan():
+    global last_scan_jpeg
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]
 
     # Timed pipeline (same stages as the phone, for the benchmark)
@@ -71,6 +94,13 @@ def scan():
     # Full-size photo for the notebook, saved after timing stops
     if SAVE_FULL_PHOTO:
         photo.save(SAVE_DIR / f"pi_{stamp}.jpg", quality=95)
+
+    # Small copy for the app's result screen (after the timing stops)
+    shown = photo.copy()
+    shown.thumbnail((960, 960))
+    buf = io.BytesIO()
+    shown.convert("RGB").save(buf, "JPEG", quality=85)
+    last_scan_jpeg = buf.getvalue()
 
     result = advice.build_result(label, confidence)
     result["probabilities"] = probabilities

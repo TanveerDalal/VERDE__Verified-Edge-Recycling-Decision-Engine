@@ -2,7 +2,7 @@
 // If the model isn't sure, we say so and show the likeliest classes.
 
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ScanOutcome } from '../api/pi';
 import { Body, Button, Card, Chip } from '../components/ui';
 import { CLASSES, classFromLabel, WasteClass } from '../logic/waste';
@@ -24,6 +24,7 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
   const [override, setOverride] = useState<WasteClass | null>(null);
   const shown = override ?? predicted;
   const usingPi = override === null;
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   const confidence = Math.round((result.confidence ?? 0) * 100);
   const uncertain = result.uncertain === true;
@@ -62,6 +63,22 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
           {usingPi && result.confidence != null ? ` · ${confidence}% sure` : ''}
         </Text>
       </View>
+
+      {/* The photo that was scanned, so the person can see what the model judged */}
+      {!!outcome.photoUri && !photoFailed && (
+        <View>
+          <View style={[styles.photoBox, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}>
+            <Image
+              source={{ uri: outcome.photoUri }}
+              style={styles.photo}
+              resizeMode="contain"
+              accessibilityLabel="The photo that was scanned"
+              onError={() => setPhotoFailed(true)}
+            />
+          </View>
+          <Text style={[styles.photoCaption, { color: palette.textMuted }]}>The photo that was scanned</Text>
+        </View>
+      )}
 
       {uncertain && usingPi && (
         <Card style={{ borderColor: palette.warning }}>
@@ -151,4 +168,7 @@ const styles = StyleSheet.create({
   stepText: { flex: 1, fontSize: 16, lineHeight: 23 },
   actions: { gap: 10, marginTop: 6 },
   timing: { textAlign: 'center', fontSize: 12, marginTop: 6 },
+  photoBox: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  photo: { width: '100%', height: 200 },
+  photoCaption: { textAlign: 'center', fontSize: 12, marginTop: 6 },
 });

@@ -67,6 +67,13 @@ class VerdeCamera:
             self.preview.condition.wait()
             return self.preview.frame
 
+    def latest_preview_frame(self):
+        """Return the newest preview JPEG right away (waits only if none exists yet)."""
+        with self.preview.condition:
+            if self.preview.frame is None:
+                self.preview.condition.wait(timeout=2)
+            return self.preview.frame
+
     def stop(self):
         if self.picam2:
             self.picam2.stop_encoder()
