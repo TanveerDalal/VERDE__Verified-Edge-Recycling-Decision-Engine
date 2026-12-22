@@ -146,7 +146,7 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
 
       {usingPi && outcome.roundTripMs > 0 && (
         <Text style={[styles.timing, { color: palette.textMuted }]}>
-          Answered in {(outcome.roundTripMs / 1000).toFixed(1)} s by the Raspberry Pi
+          Answered in {(outcome.roundTripMs / 1000).toFixed(1)} s {outcome.source === 'phone' ? 'on this phone' : 'by the Raspberry Pi'}
         </Text>
       )}
     </ScrollView>

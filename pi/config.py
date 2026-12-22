@@ -15,9 +15,9 @@ MODEL_SIZE = 224
 CAPTURE_SIZE = (2304, 1296)
 SAVE_DIR = Path.home() / "projects" / "verde" / "captures"
 
-# Live preview streamed to the phone (small, so it's light on the Pi's CPU)
-PREVIEW_SIZE = (640, 360)   # 16:9, same shape as the camera
-PREVIEW_QUALITY = 70        # JPEG quality for preview frames (0-100)
+# Live preview streamed to the phone (720p: sharp, and still light enough for the Pi 5)
+PREVIEW_SIZE = (1280, 720)  # 16:9, same shape as the camera (sharper live view)
+PREVIEW_QUALITY = 85        # JPEG quality for preview frames (0-100)
 
 # Also save the full-size photo for preprocessing in the notebook later
 SAVE_FULL_PHOTO = True

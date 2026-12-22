@@ -11,6 +11,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { classifyPhoto, ScanOutcome, scanWithPiCamera } from '../api/pi';
 import { PiError } from '../api/http';
 import { PiPreview } from '../components/PiPreview';
+import { type PickedPhoto } from '../scan/photo';
+import { useLocalScan } from '../scan/LocalScan';
 import { Body, Button, Card, H1, Screen, StatusPill } from '../components/ui';
 import { piLabel, usePiStatus } from '../components/usePiStatus';
 import { useSettings } from '../state/settings';
@@ -23,6 +25,7 @@ export function ScanScreen({ navigation }: Props) {
   const { settings, palette } = useSettings();
   const { state, refresh } = usePiStatus();
   const isFocused = useIsFocused();
+  const local = useLocalScan();
   const [busy, setBusy] = useState<null | 'pi' | 'phone' | 'gallery'>(null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
@@ -34,9 +37,9 @@ export function ScanScreen({ navigation }: Props) {
       if (kind === 'pi') {
         setOutcome(await scanWithPiCamera(settings.piAddress));
       } else {
-        const photoUri = await takeOrPick(kind);
-        if (!photoUri) return; // person cancelled
-        setOutcome(await classifyPhoto(settings.piAddress, photoUri));
+        const photo = await takeOrPick(kind);
+        if (!photo) return; // person cancelled
+        setOutcome(await classifyPicked(photo));
       }
     } catch (e) {
       setError(e instanceof PiError || e instanceof Error ? e.message : 'Something went wrong.');
@@ -44,6 +47,22 @@ export function ScanScreen({ navigation }: Props) {
     } finally {
       setBusy(null);
     }
+  }
+
+  /** Photos from the phone: classified on the Pi, on this phone, or (Auto) the Pi first and then this phone. */
+  async function classifyPicked(photo: PickedPhoto): Promise<ScanOutcome> {
+    const where = settings.photoScan;
+    if (where === 'phone') return local.classifyPhoto(photo);
+    if (where === 'pi') return classifyPhoto(settings.piAddress, photo.uri);
+    if (state === 'online') {
+      try {
+        return await classifyPhoto(settings.piAddress, photo.uri);
+      } catch (e) {
+        // Only fall back to the phone when the Pi can't be reached; any other error is worth showing.
+        if (!(e instanceof PiError) || (e.kind !== 'offline' && e.kind !== 'timeout')) throw e;
+      }
+    }
+    return local.classifyPhoto(photo);
   }
 
   if (outcome) {
@@ -119,17 +138,22 @@ export function ScanScreen({ navigation }: Props) {
   );
 }
 
-/** Opens the phone camera or gallery. Returns the photo's uri, or null if cancelled or denied. */
-async function takeOrPick(kind: 'phone' | 'gallery'): Promise<string | null> {
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
+/** Opens the phone camera or gallery. Returns the photo (and its EXIF orientation), or null if cancelled. */
+async function takeOrPick(kind: 'phone' | 'gallery'): Promise<PickedPhoto | null> {
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, exif: true };
   if (kind === 'phone') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) throw new Error('Camera permission was denied. Allow it in your phone settings.');
-    const res = await ImagePicker.launchCameraAsync(options);
-    return res.canceled ? null : res.assets[0].uri;
+    return toPhoto(await ImagePicker.launchCameraAsync(options));
   }
-  const res = await ImagePicker.launchImageLibraryAsync(options);
-  return res.canceled ? null : res.assets[0].uri;
+  return toPhoto(await ImagePicker.launchImageLibraryAsync(options));
+}
+
+function toPhoto(res: ImagePicker.ImagePickerResult): PickedPhoto | null {
+  if (res.canceled) return null;
+  const a = res.assets[0]!;
+  const o = Number((a.exif as Record<string, unknown> | null | undefined)?.Orientation);
+  return { uri: a.uri, width: a.width, height: a.height, orientation: o >= 1 && o <= 8 ? o : 1 };
 }
 
 const styles = StyleSheet.create({

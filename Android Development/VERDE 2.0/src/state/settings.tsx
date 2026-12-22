@@ -9,12 +9,14 @@ import { DARK, LIGHT, Palette } from '../theme/colors';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type Engine = 'pi' | 'phone' | 'builtin';
 export type WhatsAppBrain = 'pi' | 'phone';
+export type PhotoScan = 'auto' | 'pi' | 'phone'; // where photos from the phone are classified
 
 export interface Settings {
   piAddress: string; // e.g. 10.230.101.96  (no http://, no port)
   llamaToken: string;
   engine: Engine; // 'pi' = Llama 3.1 8B on the Pi, 'phone' = Llama 3.2 1B on this phone, 'builtin' = checked answers
   whatsappBrain: WhatsAppBrain; // who answers WhatsApp: the Pi (Llama 3.1 8B) or this phone (Llama 3.2 1B)
+  photoScan: PhotoScan; // 'auto' = the Pi when it is online, otherwise this phone
   themeMode: ThemeMode;
 }
 
@@ -23,6 +25,7 @@ const DEFAULTS: Settings = {
   llamaToken: '',
   engine: 'pi',
   whatsappBrain: 'pi',
+  photoScan: 'auto',
   themeMode: 'system',
 };
 

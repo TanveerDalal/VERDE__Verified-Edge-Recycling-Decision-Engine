@@ -6,6 +6,7 @@ import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PhoneBrainProvider } from './src/phone/PhoneBrain';
 import { AskScreen } from './src/screens/AskScreen';
+import { LocalScanProvider } from './src/scan/LocalScan';
 import { ScanScreen } from './src/screens/ScanScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SettingsProvider, useSettings } from './src/state/settings';
@@ -68,7 +69,9 @@ export default function App() {
     <SafeAreaProvider>
       <SettingsProvider>
         <PhoneBrainProvider>
-          <Shell />
+          <LocalScanProvider>
+            <Shell />
+          </LocalScanProvider>
         </PhoneBrainProvider>
       </SettingsProvider>
     </SafeAreaProvider>

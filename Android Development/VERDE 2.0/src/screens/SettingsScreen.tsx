@@ -9,14 +9,21 @@ import { getRelayMode, setRelayMode } from '../api/relay';
 import { Body, Button, Card, Chip, H1, Screen } from '../components/ui';
 import { cleanAddress } from '../logic/address';
 import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
+import { describeLocalScan, useLocalScan } from '../scan/LocalScan';
 import type { BackgroundState } from '../phone/background';
 import type { WorkerState } from '../phone/worker';
-import { ThemeMode, useSettings, WhatsAppBrain } from '../state/settings';
+import { PhotoScan, ThemeMode, useSettings, WhatsAppBrain } from '../state/settings';
 
 const THEMES: { mode: ThemeMode; label: string }[] = [
   { mode: 'system', label: 'System' },
   { mode: 'light', label: 'Light' },
   { mode: 'dark', label: 'Dark' },
+];
+
+const SCAN_WHERE: { mode: PhotoScan; label: string }[] = [
+  { mode: 'auto', label: 'Auto' },
+  { mode: 'pi', label: '🦙 Pi only' },
+  { mode: 'phone', label: '📱 This phone' },
 ];
 
 function backgroundLine(state: BackgroundState, reason?: string): string | null {
@@ -50,6 +57,7 @@ function workerLine(state: WorkerState, answered: number, error?: string): strin
 export function SettingsScreen() {
   const { settings, update, palette } = useSettings();
   const brain = usePhoneBrain();
+  const localScan = useLocalScan();
   const [brainNote, setBrainNote] = useState<string | null>(null);
   const [address, setAddress] = useState(settings.piAddress);
   const [token, setToken] = useState(settings.llamaToken);
@@ -161,6 +169,29 @@ export function SettingsScreen() {
           {settings.engine === 'phone' && (
             <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
               {describeLlm(brain.llm)}
+            </Text>
+          )}
+        </Card>
+
+        <Card>
+          <Text style={[styles.title, { color: palette.text }]}>Photo scan runs on</Text>
+          <View style={styles.row}>
+            {SCAN_WHERE.map((o) => (
+              <Chip
+                key={o.mode}
+                label={o.label}
+                selected={settings.photoScan === o.mode}
+                onPress={() => update({ photoScan: o.mode })}
+              />
+            ))}
+          </View>
+          <Body muted style={{ marginTop: 10 }}>
+            Photos from your phone camera or gallery. Auto uses the Pi when it is online and this phone when it is not,
+            so Scan still works without the Pi. The Pi camera always needs the Pi.
+          </Body>
+          {settings.photoScan !== 'pi' && (
+            <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+              {describeLocalScan(localScan)}
             </Text>
           )}
         </Card>
