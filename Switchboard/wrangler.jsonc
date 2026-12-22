@@ -1,0 +1,7 @@
+{
+  // The VERDE switchboard (SCRUM-31). No secrets in this file: they are set with `npx wrangler secret put NAME`.
+  "name": "verde-switchboard",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true
+}
