@@ -6,28 +6,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useColorScheme } from 'react-native';
 import { DARK, LIGHT, Palette } from '../theme/colors';
 
-export type ThemeMode = 'system' | 'light' | 'dark';
-export type Engine = 'pi' | 'phone' | 'builtin';
-export type WhatsAppBrain = 'pi' | 'phone';
-export type PhotoScan = 'auto' | 'pi' | 'phone'; // where photos from the phone are classified
-
-export interface Settings {
-  piAddress: string; // e.g. 10.230.101.96  (no http://, no port)
-  llamaToken: string;
-  engine: Engine; // 'pi' = Llama 3.1 8B on the Pi, 'phone' = Llama 3.2 1B on this phone, 'builtin' = checked answers
-  whatsappBrain: WhatsAppBrain; // who answers WhatsApp: the Pi (Llama 3.1 8B) or this phone (Llama 3.2 1B)
-  photoScan: PhotoScan; // 'auto' = the Pi when it is online, otherwise this phone
-  themeMode: ThemeMode;
-}
-
-const DEFAULTS: Settings = {
-  piAddress: '',
-  llamaToken: '',
-  engine: 'pi',
-  whatsappBrain: 'pi',
-  photoScan: 'auto',
-  themeMode: 'system',
-};
+export * from '../logic/settingsDefaults';
+import { DEFAULTS, migrateSettings, type Settings, type ThemeMode } from '../logic/settingsDefaults';
 
 const KEY = 'verde.settings.v1';
 
@@ -49,7 +29,11 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(KEY);
-        if (raw) setSettings({ ...DEFAULTS, ...JSON.parse(raw) });
+        if (raw) {
+          const next = migrateSettings(JSON.parse(raw));
+          setSettings(next);
+          AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+        }
       } catch {
         // first launch or unreadable storage: keep the defaults
       } finally {
@@ -79,4 +63,4 @@ export function useSettings(): Ctx {
   const ctx = useContext(SettingsContext);
   if (!ctx) throw new Error('useSettings must be used inside <SettingsProvider>');
   return ctx;
-}
+}

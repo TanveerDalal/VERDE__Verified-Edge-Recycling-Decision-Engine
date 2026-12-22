@@ -1,5 +1,5 @@
-// Ask: a chat with Verde. The chip at the top switches between Llama 3.1 8B on the Pi, Llama 3.2 1B
-// on this phone, and the built-in checked answers. A safety check always runs first.
+// Ask: a chat with Verde. The chip at the top switches between Llama 3.2 1B on this phone (the default),
+// Llama 3.1 8B on the Pi, and the built-in checked answers. A safety check always runs first.
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,15 +26,15 @@ interface Msg {
   source?: string;
 }
 
-const NEXT_ENGINE: Record<Engine, Engine> = { pi: 'phone', phone: 'builtin', builtin: 'pi' };
+const NEXT_ENGINE: Record<Engine, Engine> = { phone: 'pi', pi: 'builtin', builtin: 'phone' };
 const ENGINE_CHIP: Record<Engine, string> = {
-  pi: '🦙 Pi · Llama 3.1 8B',
   phone: '📱 Phone · Llama 3.2 1B',
+  pi: '🦙 Pi · Llama 3.1 8B',
   builtin: '📱 On phone · built-in',
 };
 const ENGINE_SPOKEN: Record<Engine, string> = {
-  pi: 'Llama 3.1 8B on the Raspberry Pi',
   phone: 'Llama 3.2 1B on this phone',
+  pi: 'Llama 3.1 8B on the Raspberry Pi',
   builtin: 'built-in answers on this phone',
 };
 
@@ -219,4 +219,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-});
+});

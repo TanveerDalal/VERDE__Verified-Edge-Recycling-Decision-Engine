@@ -1,4 +1,5 @@
-// Settings: theme (Light / Dark / System), Pi address and Llama token, and which Llama answers.
+// Me: theme (Light / Dark / System), Pi address and Llama token, and which brain does what.
+// Phone mode comes first in every list, because it is the default.
 
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -12,7 +13,7 @@ import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
 import { describeLocalScan, useLocalScan } from '../scan/LocalScan';
 import type { BackgroundState } from '../phone/background';
 import type { WorkerState } from '../phone/worker';
-import { PhotoScan, ThemeMode, useSettings, WhatsAppBrain } from '../state/settings';
+import { ScanMode, ThemeMode, useSettings, WhatsAppBrain } from '../state/settings';
 
 const THEMES: { mode: ThemeMode; label: string }[] = [
   { mode: 'system', label: 'System' },
@@ -20,10 +21,9 @@ const THEMES: { mode: ThemeMode; label: string }[] = [
   { mode: 'dark', label: 'Dark' },
 ];
 
-const SCAN_WHERE: { mode: PhotoScan; label: string }[] = [
-  { mode: 'auto', label: 'Auto' },
-  { mode: 'pi', label: '🦙 Pi only' },
-  { mode: 'phone', label: '📱 This phone' },
+const SCAN_MODES: { mode: ScanMode; label: string }[] = [
+  { mode: 'phone', label: '📱 Phone mode' },
+  { mode: 'pi', label: '🦙 Pi mode' },
 ];
 
 function backgroundLine(state: BackgroundState, reason?: string): string | null {
@@ -72,7 +72,9 @@ export function SettingsScreen() {
   }, [settings.piAddress, settings.llamaToken]);
 
   // The Pi remembers which brain answers WhatsApp, so ask it and follow what it says.
+  // Until the app has told the Pi about its Phone-mode default (see useRelayDefault), the app leads and the Pi follows.
   useEffect(() => {
+    if (!settings.relaySynced) return;
     let stale = false;
     getRelayMode(settings.piAddress, settings.llamaToken).then((r) => {
       if (!stale && r && r.mode !== settings.whatsappBrain) update({ whatsappBrain: r.mode });
@@ -81,7 +83,7 @@ export function SettingsScreen() {
       stale = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.piAddress, settings.llamaToken]);
+  }, [settings.piAddress, settings.llamaToken, settings.relaySynced]);
 
   async function chooseBrain(mode: WhatsAppBrain) {
     setBrainNote(null);
@@ -123,7 +125,8 @@ export function SettingsScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <H1>Settings</H1>
+        <H1>Me</H1>
+        <Body muted>Settings for this app. Phone mode is the default everywhere.</Body>
 
         <Card>
           <Text style={[styles.title, { color: palette.text }]}>Theme</Text>
@@ -147,14 +150,14 @@ export function SettingsScreen() {
           <Text style={[styles.title, { color: palette.text }]}>Ask Verde answers with</Text>
           <View style={styles.row}>
             <Chip
-              label="🦙 Llama on the Pi"
-              selected={settings.engine === 'pi'}
-              onPress={() => update({ engine: 'pi' })}
-            />
-            <Chip
               label="📱 Llama 3.2 1B on phone"
               selected={settings.engine === 'phone'}
               onPress={() => update({ engine: 'phone' })}
+            />
+            <Chip
+              label="🦙 Llama on the Pi"
+              selected={settings.engine === 'pi'}
+              onPress={() => update({ engine: 'pi' })}
             />
             <Chip
               label="📱 Built-in answers"
@@ -174,22 +177,23 @@ export function SettingsScreen() {
         </Card>
 
         <Card>
-          <Text style={[styles.title, { color: palette.text }]}>Photo scan runs on</Text>
+          <Text style={[styles.title, { color: palette.text }]}>Scan mode</Text>
           <View style={styles.row}>
-            {SCAN_WHERE.map((o) => (
+            {SCAN_MODES.map((o) => (
               <Chip
                 key={o.mode}
                 label={o.label}
-                selected={settings.photoScan === o.mode}
-                onPress={() => update({ photoScan: o.mode })}
+                selected={settings.scanMode === o.mode}
+                onPress={() => update({ scanMode: o.mode })}
               />
             ))}
           </View>
           <Body muted style={{ marginTop: 10 }}>
-            Photos from your phone camera or gallery. Auto uses the Pi when it is online and this phone when it is not,
-            so Scan still works without the Pi. The Pi camera always needs the Pi.
+            Phone mode: your phone takes the photo and the scan model on this phone checks it, with no Wi-Fi needed. Pi
+            mode: the Raspberry Pi camera takes the photo and the Pi checks it. On the Scan screen, hold the mode button to
+            switch.
           </Body>
-          {settings.photoScan !== 'pi' && (
+          {settings.scanMode === 'phone' && (
             <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
               {describeLocalScan(localScan)}
             </Text>
@@ -200,14 +204,14 @@ export function SettingsScreen() {
           <Text style={[styles.title, { color: palette.text }]}>WhatsApp answers with</Text>
           <View style={styles.row}>
             <Chip
-              label="🦙 Pi · Llama 3.1 8B"
-              selected={settings.whatsappBrain === 'pi'}
-              onPress={() => chooseBrain('pi')}
-            />
-            <Chip
               label="📱 Phone · Llama 3.2 1B"
               selected={settings.whatsappBrain === 'phone'}
               onPress={() => chooseBrain('phone')}
+            />
+            <Chip
+              label="🦙 Pi · Llama 3.1 8B"
+              selected={settings.whatsappBrain === 'pi'}
+              onPress={() => chooseBrain('pi')}
             />
           </View>
           {brainNote && (
@@ -291,4 +295,4 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
   tokenRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   report: { marginTop: 12, fontSize: 14, lineHeight: 22 },
-});
+});

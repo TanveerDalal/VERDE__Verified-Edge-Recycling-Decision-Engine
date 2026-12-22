@@ -1,5 +1,5 @@
-// Scan on this phone, with no Pi: loads the EfficientNet-B0 model (only when "Photo scan" isn't set to
-// "Pi only") and turns a photo into the same result the Pi would send.
+// Scan on this phone, with no Pi: loads the EfficientNet-B0 model (only in Phone mode) and turns a photo
+// into the same result the Pi would send.
 //
 // The model needs the native build. If it can't load, this says "unavailable" and the rest of the app keeps working.
 
@@ -46,7 +46,7 @@ class Guard extends Component<{ onError: (message: string) => void; children: Re
 export function describeLocalScan(s: Pick<LocalScan, 'status' | 'progress' | 'message'>): string {
   switch (s.status) {
     case 'off':
-      return 'The scan model is switched off (Pi only).';
+      return 'The scan model is switched off (Pi mode).';
     case 'unavailable':
       return s.message ?? NOT_AVAILABLE;
     case 'downloading':
@@ -62,7 +62,7 @@ export function describeLocalScan(s: Pick<LocalScan, 'status' | 'progress' | 'me
 
 export function LocalScanProvider({ children }: { children: React.ReactNode }) {
   const { settings } = useSettings();
-  const wanted = settings.photoScan !== 'pi';
+  const wanted = settings.scanMode === 'phone';
 
   const [Runner, setRunner] = useState<React.ComponentType<ScanRunnerProps> | null>(null);
   const [unavailable, setUnavailable] = useState<string | null>(null);
