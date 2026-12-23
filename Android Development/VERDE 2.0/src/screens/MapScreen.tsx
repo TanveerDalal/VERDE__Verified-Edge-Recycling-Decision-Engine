@@ -2,7 +2,7 @@
 // Phase 1: you say where you are by tapping the map. A "Use my location" button comes with the next app build.
 // Data (c) OpenStreetMap contributors.
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandHeader } from '../components/BrandHeader';
 import { Body, Button, Card, Chip, Screen } from '../components/ui';
@@ -21,6 +21,7 @@ import {
   sourceText,
   takesText,
 } from '../logic/mapText';
+import { describeBenchmark, routeBenchmark } from '../logic/routeBenchmark';
 import { nearestBins, pathCoordinates, shortestPath, snapToGraph } from '../logic/routing';
 import { MapCanvas, type MapMode, type RouteLine } from '../map/MapCanvas';
 import { MAX_ZOOM, MIN_ZOOM, START_CENTRE, START_ZOOM } from '../map/config';
@@ -78,6 +79,17 @@ function MapBody({ data, palette }: { data: MapData; palette: ReturnType<typeof 
   const size = useRef({ width: 0, height: 0 });
   const tileErrors = useRef(0);
 
+  // Development builds only: once, a little after the screen opens, race A* against Dijkstra on 100 bin-to-bin trips
+  // and print the totals in the Metro window. These are the numbers for the project report.
+  useEffect(() => {
+    if (!__DEV__) return;
+    const timer = setTimeout(() => {
+      const result = routeBenchmark(graph, data.bins.map((b) => b.node), 100, () => performance.now());
+      console.log(describeBenchmark(result));
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [graph, data.bins]);
+
   const shown = useMemo(() => data.bins.filter((b) => binMatchesChip(b, chip)), [data.bins, chip]);
   const selected: MapBin | null = useMemo(() => shown.find((b) => b.id === selectedId) ?? null, [shown, selectedId]);
 
@@ -91,14 +103,14 @@ function MapBody({ data, palette }: { data: MapData; palette: ReturnType<typeof 
   // Walking distance and route to the chosen bin. In development builds it also logs how long A* and Dijkstra took.
   const info = useMemo(() => {
     if (!selected || !meSnap) return null;
-    const t0 = Date.now();
+    const t0 = performance.now();
     const astar = shortestPath(graph, meSnap.node, selected.node, true);
-    const t1 = Date.now();
+    const t1 = performance.now();
     if (__DEV__) {
       const dijkstra = shortestPath(graph, meSnap.node, selected.node, false);
-      const t2 = Date.now();
+      const t2 = performance.now();
       console.log(
-        `[map] A*: ${t1 - t0} ms, ${astar?.expanded ?? 0} junctions looked at. Dijkstra: ${t2 - t1} ms, ${dijkstra?.expanded ?? 0} junctions.`,
+        `[map] A*: ${(t1 - t0).toFixed(2)} ms, ${astar?.expanded ?? 0} junctions looked at. Dijkstra: ${(t2 - t1).toFixed(2)} ms, ${dijkstra?.expanded ?? 0} junctions.`,
       );
     }
     return astar ? { metres: meSnap.metres + astar.metres + selected.nodeMetres, path: astar } : { metres: null, path: null };

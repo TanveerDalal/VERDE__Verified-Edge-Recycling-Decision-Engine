@@ -182,3 +182,18 @@ test('a route is drawn along the bends of each street piece, in the right order 
   assert.deepEqual(back[2], there[0]);
   assert.deepEqual(pathCoordinates(g, []), []);
 });
+
+import { describeBenchmark, routeBenchmark } from '../src/logic/routeBenchmark';
+
+test('the benchmark runs both methods on the same trips and they always agree', () => {
+  const g = parseMapData(gridMap(15)).graph;
+  let clock = 0;
+  const r = routeBenchmark(g, [0, 14, 100, 150, 224, 77, 33], 30, () => (clock += 1));
+  assert.ok(r.trips > 0 && r.trips <= 30);
+  assert.equal(r.disagreements, 0);
+  assert.ok(r.astarJunctions < r.dijkstraJunctions);
+  assert.equal(r.astarMs, r.trips); // the fake clock ticks once per call: one tick per method per trip
+  assert.ok(r.longestMetres > 500);
+  assert.match(describeBenchmark(r), /^\[map\] benchmark, \d+ bin-to-bin trips/);
+  assert.equal(describeBenchmark(routeBenchmark(g, [3], 10, () => 0)), '[map] benchmark: no trips');
+});
