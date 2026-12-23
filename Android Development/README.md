@@ -1,11 +1,11 @@
 # VERDE app
 
-This folder holds the two versions of the VERDE phone app. Version 1 is finished and working. Version 2 is the rebuild we have just started.
+This folder holds the two versions of the VERDE phone app. Version 1 is finished and working. Version 2 is the rebuild, and most of it already works.
 
 | | Folder | Built with | Status |
 |---|---|---|---|
 | **Version 1** | [`VERDE`](VERDE) | Kotlin, native Android | Working, used for the demo |
-| **Version 2: VERDE 2.0** | [`VERDE 2.0`](VERDE%202.0) | React Native, Expo, TypeScript | In progress |
+| **Version 2: VERDE 2.0** | [`VERDE 2.0`](VERDE%202.0) | React Native, Expo, TypeScript | Working, still growing |
 
 ---
 
@@ -48,51 +48,34 @@ The first app is a native Android app written in Kotlin (`com.verde.app`). It wa
 
 ## Version 2: VERDE 2.0
 
-VERDE 2.0 is a rebuild of the resident app with a cleaner design. It follows the concept in [`design`](../design) and the Jira tickets SCRUM-5, SCRUM-15, SCRUM-16 and SCRUM-17.
+VERDE 2.0 is a rebuild of the resident app in React Native, Expo and TypeScript. It follows the concept in [`design`](../design). It works on the phone alone, and the Raspberry Pi is optional. The full guide is in [`VERDE 2.0/README.md`](VERDE%202.0/README.md).
 
-**Goals**
+<p align="center">
+  <img src="VERDE%202.0/docs/screenshots/home.jpg" width="150" alt="Home">
+  &nbsp;
+  <img src="VERDE%202.0/docs/screenshots/result.jpg" width="150" alt="Result: the bin comes first">
+  &nbsp;
+  <img src="VERDE%202.0/docs/screenshots/map.jpg" width="150" alt="Map of recycling points with a walking route">
+  &nbsp;
+  <img src="VERDE%202.0/docs/screenshots/bin-days.jpg" width="150" alt="Bin days">
+</p>
 
-- **Answer first.** The Result screen opens with the bin, in the bin's colour, before any steps.
-- **Light, Dark and System themes**, remembered between launches (SCRUM-17).
-- **One shared set of colours** for the whole app, so the design stays consistent (SCRUM-16).
-- **The same Pi, unchanged.** VERDE 2.0 uses the same classifier and Llama servers as version 1, so nothing on the Pi has to change.
-- **Easier to read and use:** large touch targets and screen-reader labels.
-- **Written in TypeScript**, so one codebase can later run on iPhone as well as Android.
-
-**First version of the core screens**
-
-| Screen | What it will do |
-|---|---|
-| Scan | Pi camera, phone photo or a photo from the gallery, with a Pi online/offline indicator |
-| Result | Bin banner first, then steps, warnings and "not sure" alternatives |
-| Ask | Chat with Verde, switching between Llama on the Pi and built-in answers on the phone |
-| Settings | Theme, Pi address, Llama token and a connection test |
+*The cards marked "example" on Home are placeholders until there is real data behind them.*
 
 **Where we are**
 
-- [x] Expo + TypeScript project created
+- [x] Expo + TypeScript project, Light / Dark / System themes, saved settings
 - [x] Rules ported from version 1: the 8 waste classes, UK bins, checked recycling facts, safety reply
-- [x] Theme (Light, Dark, System) and saved settings
-- [x] Settings screen with a connection test for the Pi classifier and Llama
-- [x] Scan screen (Pi camera, phone photo or gallery photo) and Result screen with the bin first
-- [x] Bottom tabs: Scan, Ask and Settings
-- [x] Ask screen: chat with a switch between Llama on the Pi and built-in answers on the phone, with the safety check first
-
-The app is being built step by step, so the checklist above is the best guide to what works today.
-
-**Not in VERDE 2.0 yet**
-
-- Running Llama 3.2 1B on the phone. This needs a native build, so for now "on phone" means the built-in checked answers.
-- History, Impact, Bin Guide and WhatsApp, which are still only in version 1.
-- The map, voice mode, bin days and smart-bin screens from the design concept.
+- [x] Scan with phone or Pi camera and phone or Pi model, and a Result screen that leads with the bin
+- [x] Ask Verde with Llama 3.2 1B on the phone, Llama 3.1 8B on the Pi, or built-in checked answers
+- [x] Scan history, activity score, help and tips, "Wrong answer? Tell us"
+- [x] Continue on WhatsApp, and a choice of Pi or phone answering Verde's WhatsApp number
+- [x] Map of Cambridge recycling points with walking routes (OpenStreetMap, works offline as street lines)
+- [x] Bin days: council dates, each bin's own day, skip or move a collection, evening reminders, Google Calendar link
+- [ ] Real GPS on the phone (needs the next build)
+- [ ] Verde assistant: voice control for blind and low-vision users
+- [ ] Live lens, home smart-bin screens and discounts from the design concept
 
 **Run it**
 
-```
-cd "VERDE 2.0"
-npm install
-npx expo install --fix
-npx expo start
-```
-
-Scan the QR code with the Expo Go app on a phone that is on the same Wi-Fi as the Pi. Then open Settings and enter the Pi address and token.
+VERDE 2.0 needs a development build, because Expo Go cannot load its native modules. The steps are in [`VERDE 2.0/README.md`](VERDE%202.0/README.md#run-it).
