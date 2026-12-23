@@ -1,15 +1,24 @@
 # VERDE switchboard (SCRUM-31)
 
-The public front door for WhatsApp, running on Cloudflare Workers (free plan).
-Meta's webhook calls land here, not on the Raspberry Pi.
+The public front door for WhatsApp, running on Cloudflare Workers (free plan). Meta's webhook calls land here, not on the
+Raspberry Pi. The VERDE app chooses which side answers, and the two sides never stand in for each other.
 
-**Stage 1 (this version):** check Meta's signature, answer 200 quickly, pass the call on to the Pi bot unchanged.
-Later stages add the phone path (safety check, checked facts, a live connection to the phone) and photos.
+| Mode  | What happens to a WhatsApp message | Needs |
+| ----- | ---------------------------------- | ----- |
+| `pi`    | Meta's signature is checked, then the call is passed to the Pi bot unchanged. | The Pi and its tunnel. The phone can be off. |
+| `phone` | Checked here: safety words, then Verde's checked recycling facts. The phone's Llama 3.2 1B rewrites the answer and the Worker sends it. | The phone online with the app open. The Pi can be off. |
+
+If the chosen side is down, the person is told so in WhatsApp (and the app shows it). Nothing falls back to the other side.
+In phone mode, if the phone connects but takes longer than 60 seconds, the person gets the checked answer with a note saying so.
+
+Not in phone mode yet: photos and "Continue on WhatsApp" (the person gets a clear message). They come in the next stages.
 
 ## What it never does
-- Never stores messages, phone numbers or photos. The log only says `forward to pi: HTTP 200` or `not reachable`.
-- Never accepts an unsigned or wrongly signed call.
+- Never stores messages, phone numbers or photos. The only thing kept is the mode, the last 200 message ids (so Meta's retries
+  are not answered twice) and up to 20 questions that are waiting for the phone (deleted when answered or timed out).
+- Never accepts an unsigned or wrongly signed call from Meta, or an app call without the device key.
 - Never keeps secrets in this repo. They are set with `npx wrangler secret put NAME` and live only in Cloudflare.
+- The log only has lines like `forward to pi: HTTP 200`. Never message text or numbers.
 
 ## Secrets (type them yourself, never paste them in chat)
 | Name | What it is |
@@ -17,16 +26,24 @@ Later stages add the phone path (safety check, checked facts, a live connection 
 | `WHATSAPP_APP_SECRET` | The Meta app secret (App settings, Basic). Signs every call from Meta. |
 | `WHATSAPP_VERIFY_TOKEN` | The words typed in the Meta dashboard as the verify token. |
 | `PI_WEBHOOK_URL` | The Pi bot's public webhook address, ending in `/webhook`. |
-
-## Commands
-- `npm install` (once)
-- `npm test` runs the tests
-- `npm run check` type-checks
-- `npx wrangler login` signs the tool in to Cloudflare (once)
-- `npm run deploy` publishes the Worker
-- `npx wrangler tail` shows the live log (status lines only)
+| `DEVICE_TOKEN` | The key the VERDE app uses for `/api/*`. Make a long random one, and type the same one into the app. |
+| `WHATSAPP_ACCESS_TOKEN` | Meta's access token, so the Worker can send phone-mode replies. |
+| `WHATSAPP_PHONE_NUMBER_ID` | The WhatsApp phone number id (Meta dashboard, API setup). |
+| `WHATSAPP_ALLOWED_NUMBERS` | Optional. Only answer these numbers (digits, comma separated). |
 
 ## Routes
 - `GET /health` returns `{"status":"ok"}`
-- `GET /webhook` is Meta's one-time address check
-- `POST /webhook` is Meta's message calls
+- `GET /webhook` is Meta's one-time address check; `POST /webhook` is Meta's message calls
+- `GET /api/status`, `PUT /api/mode`, `GET /api/ws` (WebSocket) are for the VERDE app, all with `Authorization: Bearer <DEVICE_TOKEN>`
+
+## How it is built
+- `router.ts` the front door. `meta.ts` signature and verify check. `flow.ts` phone mode, step by step.
+- `facts.ts` + `knowledge.json` are a copy of the Pi's checked facts and safety check. `tests/shared-questions.json` is made from the
+  Pi's own code, and both the switchboard tests and `Pi/test_shared_questions.py` check against it, so the copies cannot drift apart.
+  If you change a fact on the Pi, copy `Pi/knowledge_uk.json` to `src/knowledge.json` and regenerate the shared file.
+- `core.ts` the hub's logic (mode, phone connection, waiting questions, timeouts) as plain code with tests.
+  `hub.ts` is the thin Cloudflare Durable Object around it, with a hibernating WebSocket so it costs nothing while quiet.
+
+## Commands
+- `npm install` (once), `npm test`, `npm run check`
+- `npx wrangler login` (once), `npm run deploy`, `npx wrangler tail` (live log, status lines only)

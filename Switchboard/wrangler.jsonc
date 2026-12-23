@@ -3,5 +3,9 @@
   "name": "verde-switchboard",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
-  "workers_dev": true
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "PhoneHub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PhoneHub"] }]
 }

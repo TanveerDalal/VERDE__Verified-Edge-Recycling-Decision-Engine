@@ -328,9 +328,15 @@ def load_mode():
 _mode = load_mode()
 
 
+# Since SCRUM-31 the cloud switchboard decides whether the phone or the Pi answers WhatsApp. A message that reaches the Pi
+# is one the Pi has to answer itself, so the Pi ignores an old "phone" mode left in its mode file. The old relay only
+# works again if WHATSAPP_LEGACY_PHONE_RELAY=1 is set (used by the old tests).
+LEGACY_PHONE_RELAY = os.environ.get("WHATSAPP_LEGACY_PHONE_RELAY") == "1"
+
+
 def get_mode():
     with _mode_lock:
-        return _mode
+        return _mode if LEGACY_PHONE_RELAY else "pi"
 
 
 def set_mode(mode):

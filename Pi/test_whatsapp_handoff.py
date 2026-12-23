@@ -20,6 +20,7 @@ os.environ.update({
     "VERDE_LLAMA_TOKEN": "test-llama",
     "WHATSAPP_MODE_FILE": os.path.join(_TMP, "mode"),
     "WHATSAPP_ALLOWED_NUMBERS": "",
+    "WHATSAPP_LEGACY_PHONE_RELAY": "1",   # these tests still cover the old phone relay
 })
 
 import handoff  # noqa: E402
@@ -278,6 +279,9 @@ class FollowUps(Base):
         self.assertEqual(self.net.asks(), [])
 
     def test_phone_mode_still_falls_back_to_the_checked_fact(self):
+        patch = mock.patch.object(wh, "LEGACY_PHONE_RELAY", True)     # the old relay only runs when it is switched on
+        patch.start()
+        self.addCleanup(patch.stop)
         wh.set_mode("phone")
         code = self.hand_over(data=scan_form())
         self.send(f"My scan: {code}")

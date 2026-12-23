@@ -33,3 +33,13 @@ export function challengeReply(url: URL, verifyToken: string): Response {
   }
   return new Response('forbidden', { status: 403 });
 }
+
+/** Compare two secrets without leaking, by timing, how many leading characters matched. */
+export async function safeEqual(a: string, b: string): Promise<boolean> {
+  const [x, y] = await Promise.all(
+    [a, b].map(async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(s)))),
+  );
+  let diff = a.length === b.length ? 0 : 1;
+  for (let i = 0; i < x!.length; i++) diff |= x![i]! ^ y![i]!;
+  return diff === 0;
+}
