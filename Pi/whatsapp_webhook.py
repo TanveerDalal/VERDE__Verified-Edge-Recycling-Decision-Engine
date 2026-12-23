@@ -258,8 +258,12 @@ def class_from_label(label):
 
 
 # --- talking to the Pi servers ---------------------------------------------------------
-def photo_reply(result):
-    """Turn the classifier's JSON into a WhatsApp message."""
+PHOTO_FOOTER = "\U0001f353 Scanned by the VERDE classifier, running on a Raspberry Pi"
+HANDOFF_SCAN_FOOTER = "\U0001f4f1 Scanned in the VERDE app on your phone, delivered by the Raspberry Pi"
+
+
+def photo_reply(result, footer=PHOTO_FOOTER):
+    """Turn the classifier's JSON into a WhatsApp message, ending with a line that says where it was scanned."""
     key = class_from_label(result.get("label"))
     label, bin_id, advice = CLASSES[key]
     confidence = result.get("confidence")
@@ -271,6 +275,7 @@ def photo_reply(result):
             + (f" (my best guess is {label}, {pct})" if pct else "")
             + ".\n\nTry again with the item filling the photo, in good light. Or tell me what it is and "
               "I'll tell you the bin."
+            + f"\n\n{footer}"
         )
 
     bin_name = result.get("bin") or BINS[bin_id]
@@ -283,7 +288,7 @@ def photo_reply(result):
     why = result.get("why_it_matters")
     if why:
         lines += ["", why]
-    lines += ["", "Ask me a question about it, or send another photo."]
+    lines += ["", "Ask me a question about it, or send another photo.", "", footer]
     return "\n".join(lines)
 
 
@@ -517,7 +522,7 @@ def handle_handoff(sender, code):
     log.info("handoff claimed: %s", payload["kind"])
     if payload["kind"] == "scan":
         result = payload["result"]
-        text = photo_reply(result)
+        text = photo_reply(result, HANDOFF_SCAN_FOOTER)
         if result.get("uncertain") is not True:
             key = class_from_label(result.get("label"))
             SESSIONS.start(sender, CLASSES[key][0], describe_class(key))
