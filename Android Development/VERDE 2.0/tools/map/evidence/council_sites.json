@@ -1,0 +1,200 @@
+[
+  {
+    "name": "Arbury Court",
+    "query": "Arbury Court, Cambridge",
+    "takes": "batteries textiles",
+    "closed": false,
+    "lat": 52.2248039,
+    "lon": 0.1283332,
+    "found_as": "Golden Crown, 2, Arbury Road, Chesterton, Cambridge, Cambridgeshire, C"
+  },
+  {
+    "name": "Cherry Hinton Hall",
+    "query": "Cherry Hinton Hall car park, Cambridge",
+    "takes": "textiles",
+    "closed": false,
+    "lat": null,
+    "lon": null,
+    "found_as": ""
+  },
+  {
+    "name": "Chesterton Road",
+    "query": "Chesterton Road recreation ground, Cambridge",
+    "takes": "glass",
+    "closed": false,
+    "lat": null,
+    "lon": null,
+    "found_as": ""
+  },
+  {
+    "name": "Church Street (Chesterton rec)",
+    "query": "Church Street Chesterton recreation ground, Cambridge",
+    "takes": "batteries textiles",
+    "closed": false,
+    "lat": null,
+    "lon": null,
+    "found_as": ""
+  },
+  {
+    "name": "Coldham's Lane (Beehive Centre)",
+    "query": "Beehive Centre, Coldham's Lane, Cambridge",
+    "takes": "textiles",
+    "closed": false,
+    "lat": null,
+    "lon": null,
+    "found_as": ""
+  },
+  {
+    "name": "Fawcett Road",
+    "query": "Fawcett Road, Cambridge",
+    "takes": "glass",
+    "closed": false,
+    "lat": 52.16889,
+    "lon": 0.1228752,
+    "found_as": "Fawcett Road, Trumpington, Cambridge, Cambridgeshire, Cambridgeshire a"
+  },
+  {
+    "name": "George IV Street",
+    "query": "George IV Street, Cambridge",
+    "takes": "batteries textiles",
+    "closed": false,
+    "lat": 52.1975449,
+    "lon": 0.1278973,
+    "found_as": "George IV Street, Newtown, Cambridge, Cambridgeshire, Cambridgeshire a"
+  },
+  {
+    "name": "Glebe Farm Drive",
+    "query": "Glebe Farm Drive, Cambridge",
+    "takes": "glass",
+    "closed": false,
+    "lat": 52.165334,
+    "lon": 0.1105487,
+    "found_as": "Glebe Farm Drive, Trumpington, Cambridge, Cambridgeshire, Cambridgeshi"
+  },
+  {
+    "name": "Gwydir Street",
+    "query": "Gwydir Street car park, Cambridge",
+    "takes": "textiles",
+    "closed": false,
+    "lat": null,
+    "lon": null,
+    "found_as": ""
+  },
+  {
+    "name": "Hauxton Road (Waitrose)",
+    "query": "Waitrose, Hauxton Road, Cambridge",
+    "takes": "batteries textiles",
+    "closed": false,
+    "lat": 52.1716503,
+    "lon": 0.1110372,
+    "found_as": "Waitrose, 50, Hauxton Road, Trumpington, Cambridge, Cambridgeshire, Ca"
+  },
+  {
+    "name": "Hawkey Road",
+    "query": "Hawkey Road, Cambridge",
+    "takes": "glass",
+    "closed": false,
+    "lat": 52.1747019,
+    "lon": 0.1218606,
+    "found_as": "Hawkey Road, Clay Farm, Trumpington, Cambridge, Cambridgeshire, Cambri"
+  },
+  {
+    "name": "Hills Road Sports Centre",
+    "query": "Hills Road Sports Centre, Cambridge",
+    "takes": "textiles",
+    "closed": false,
+    "lat": 52.1863702,
+    "lon": 0.1341913,
+    "found_as": "Hills Road Sports & Tennis Centre, Purbeck Road, Petersfield, Cambridg"
+  },
+  {
+    "name": "Histon Road (Bermuda Terrace)",
+    "query": "Bermuda Terrace, Histon Road, Cambridge",
+    "takes": "textiles",
+    "closed": false,
+    "lat": null,
+    "lon": null,
+    "found_as": ""
+  },
+  {
+    "name": "Howard Road (Barnwell Baptist Church)",
+    "query": "Barnwell Baptist Church, Howard Road, Cambridge",
+    "takes": "textiles",
+    "closed": false,
+    "lat": 52.2161563,
+    "lon": 0.1628335,
+    "found_as": "Barnwell Baptist Church, Howard Road, Barnwell, Cambridge, Cambridgesh"
+  },
+  {
+    "name": "Kilmaine Close",
+    "query": "Kilmaine Close, Cambridge",
+    "takes": "batteries textiles",
+    "closed": false,
+    "lat": 52.2331172,
+    "lon": 0.1353505,
+    "found_as": "Kilmaine Close, Q041-Kings Court, Cambridge, Chesterton, Cambridge, Ca"
+  },
+  {
+    "name": "Kingsway",
+    "query": "Kingsway, Cambridge",
+    "takes": "textiles",
+    "closed": false,
+    "lat": 52.2254336,
+    "lon": 0.120568,
+    "found_as": "Kingsway, Chesterton, Cambridge, Cambridgeshire, Cambridgeshire and Pe"
+  },
+  {
+    "name": "Lammas Land",
+    "query": "Lammas Land car park, Cambridge",
+    "takes": "batteries textiles",
+    "closed": false,
+    "lat": 52.1951931,
+    "lon": 0.1147919,
+    "found_as": "Lammas Land car park, Driftway, Newnham, Cambridge, Cambridgeshire, Ca"
+  },
+  {
+    "name": "Newmarket Road (Tesco)",
+    "query": "Tesco, Newmarket Road, Cambridge",
+    "takes": "batteries textiles",
+    "closed": false,
+    "lat": null,
+    "lon": null,
+    "found_as": ""
+  },
+  {
+    "name": "Osprey Drive",
+    "query": "Osprey Drive, Cambridge",
+    "takes": "textiles",
+    "closed": true,
+    "lat": 52.1706711,
+    "lon": 0.106433,
+    "found_as": "Osprey Drive, Trumpington, Cambridge, Cambridgeshire, Cambridgeshire a"
+  },
+  {
+    "name": "Pool Way (Abbey pool)",
+    "query": "Abbey Pool, Pool Way, Cambridge",
+    "takes": "batteries textiles",
+    "closed": false,
+    "lat": 52.2092857,
+    "lon": 0.1545587,
+    "found_as": "Abbey Leisure Centre, Pool Way, Barnwell, Cambridge, Cambridgeshire, C"
+  },
+  {
+    "name": "St Catherine's Road (Meadows)",
+    "query": "Meadows Community Centre, Cambridge",
+    "takes": "textiles",
+    "closed": true,
+    "lat": 52.230471,
+    "lon": 0.1190375,
+    "found_as": "Meadows Community Centre, Arbury Road, Chesterton, Cambridge, Cambridg"
+  },
+  {
+    "name": "Wulfstan Way",
+    "query": "Wulfstan Way, Cambridge",
+    "takes": "textiles",
+    "closed": false,
+    "lat": 52.1819633,
+    "lon": 0.1527225,
+    "found_as": "Wulfstan Way, Romsey, Cambridge, Cambridgeshire, Cambridgeshire and Pe"
+  }
+]

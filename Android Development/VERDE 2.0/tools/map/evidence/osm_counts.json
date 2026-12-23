@@ -1,0 +1,30 @@
+{
+  "data_date": "2026-12-22T21:21:12Z",
+  "county": {
+    "points": 335,
+    "centres": 16,
+    "unknown_contents": 146,
+    "with_opening_hours": 7,
+    "glass": 79,
+    "textiles": 61,
+    "batteries": 20,
+    "other": 142
+  },
+  "cambridge_box": {
+    "points": 195,
+    "centres": 3,
+    "unknown_contents": 54,
+    "with_opening_hours": 4,
+    "glass": 64,
+    "textiles": 34,
+    "batteries": 12,
+    "other": 118
+  },
+  "box": [
+    52.15,
+    0.05,
+    52.26,
+    0.21
+  ],
+  "points_from_outlines": 14
+}

@@ -1,0 +1,314 @@
+{
+  "near_metres": 100,
+  "sites": [
+    {
+      "name": "Arbury Court",
+      "query": "Arbury Court, Cambridge",
+      "takes": "batteries textiles",
+      "closed": false,
+      "lat": 52.2248039,
+      "lon": 0.1283332,
+      "found_as": "Golden Crown, 2, Arbury Road, Chesterton, Cambridge, Cambridgeshire, C",
+      "nearest_m": 681,
+      "osm_kinds": [],
+      "n_near": 0,
+      "verdict": "no OSM point within 100 m (nearest 681 m)"
+    },
+    {
+      "name": "Cherry Hinton Hall",
+      "query": "Cherry Hinton Hall car park, Cambridge",
+      "takes": "textiles",
+      "closed": false,
+      "lat": null,
+      "lon": null,
+      "found_as": "",
+      "nearest_m": null,
+      "osm_kinds": [],
+      "verdict": "council site could not be placed (search found nothing)"
+    },
+    {
+      "name": "Chesterton Road",
+      "query": "Chesterton Road recreation ground, Cambridge",
+      "takes": "glass",
+      "closed": false,
+      "lat": null,
+      "lon": null,
+      "found_as": "",
+      "nearest_m": null,
+      "osm_kinds": [],
+      "verdict": "council site could not be placed (search found nothing)"
+    },
+    {
+      "name": "Church Street (Chesterton rec)",
+      "query": "Church Street Chesterton recreation ground, Cambridge",
+      "takes": "batteries textiles",
+      "closed": false,
+      "lat": null,
+      "lon": null,
+      "found_as": "",
+      "nearest_m": null,
+      "osm_kinds": [],
+      "verdict": "council site could not be placed (search found nothing)"
+    },
+    {
+      "name": "Coldham's Lane (Beehive Centre)",
+      "query": "Beehive Centre, Coldham's Lane, Cambridge",
+      "takes": "textiles",
+      "closed": false,
+      "lat": null,
+      "lon": null,
+      "found_as": "",
+      "nearest_m": null,
+      "osm_kinds": [],
+      "verdict": "council site could not be placed (search found nothing)"
+    },
+    {
+      "name": "Fawcett Road",
+      "query": "Fawcett Road, Cambridge",
+      "takes": "glass",
+      "closed": false,
+      "lat": 52.16889,
+      "lon": 0.1228752,
+      "found_as": "Fawcett Road, Trumpington, Cambridge, Cambridgeshire, Cambridgeshire a",
+      "nearest_m": 20,
+      "osm_kinds": [
+        "other",
+        "textiles"
+      ],
+      "n_near": 1,
+      "verdict": "OSM point there, missing: glass"
+    },
+    {
+      "name": "George IV Street",
+      "query": "George IV Street, Cambridge",
+      "takes": "batteries textiles",
+      "closed": false,
+      "lat": 52.1975449,
+      "lon": 0.1278973,
+      "found_as": "George IV Street, Newtown, Cambridge, Cambridgeshire, Cambridgeshire a",
+      "nearest_m": 151,
+      "osm_kinds": [],
+      "n_near": 0,
+      "verdict": "no OSM point within 100 m (nearest 151 m)"
+    },
+    {
+      "name": "Glebe Farm Drive",
+      "query": "Glebe Farm Drive, Cambridge",
+      "takes": "glass",
+      "closed": false,
+      "lat": 52.165334,
+      "lon": 0.1105487,
+      "found_as": "Glebe Farm Drive, Trumpington, Cambridge, Cambridgeshire, Cambridgeshi",
+      "nearest_m": 111,
+      "osm_kinds": [],
+      "n_near": 0,
+      "verdict": "no OSM point within 100 m (nearest 111 m)"
+    },
+    {
+      "name": "Gwydir Street",
+      "query": "Gwydir Street car park, Cambridge",
+      "takes": "textiles",
+      "closed": false,
+      "lat": null,
+      "lon": null,
+      "found_as": "",
+      "nearest_m": null,
+      "osm_kinds": [],
+      "verdict": "council site could not be placed (search found nothing)"
+    },
+    {
+      "name": "Hauxton Road (Waitrose)",
+      "query": "Waitrose, Hauxton Road, Cambridge",
+      "takes": "batteries textiles",
+      "closed": false,
+      "lat": 52.1716503,
+      "lon": 0.1110372,
+      "found_as": "Waitrose, 50, Hauxton Road, Trumpington, Cambridge, Cambridgeshire, Ca",
+      "nearest_m": 67,
+      "osm_kinds": [],
+      "n_near": 1,
+      "verdict": "OSM point there, missing: batteries, textiles"
+    },
+    {
+      "name": "Hawkey Road",
+      "query": "Hawkey Road, Cambridge",
+      "takes": "glass",
+      "closed": false,
+      "lat": 52.1747019,
+      "lon": 0.1218606,
+      "found_as": "Hawkey Road, Clay Farm, Trumpington, Cambridge, Cambridgeshire, Cambri",
+      "nearest_m": 136,
+      "osm_kinds": [],
+      "n_near": 0,
+      "verdict": "no OSM point within 100 m (nearest 136 m)"
+    },
+    {
+      "name": "Hills Road Sports Centre",
+      "query": "Hills Road Sports Centre, Cambridge",
+      "takes": "textiles",
+      "closed": false,
+      "lat": 52.1863702,
+      "lon": 0.1341913,
+      "found_as": "Hills Road Sports & Tennis Centre, Purbeck Road, Petersfield, Cambridg",
+      "nearest_m": 884,
+      "osm_kinds": [],
+      "n_near": 0,
+      "verdict": "no OSM point within 100 m (nearest 884 m)"
+    },
+    {
+      "name": "Histon Road (Bermuda Terrace)",
+      "query": "Bermuda Terrace, Histon Road, Cambridge",
+      "takes": "textiles",
+      "closed": false,
+      "lat": null,
+      "lon": null,
+      "found_as": "",
+      "nearest_m": null,
+      "osm_kinds": [],
+      "verdict": "council site could not be placed (search found nothing)"
+    },
+    {
+      "name": "Howard Road (Barnwell Baptist Church)",
+      "query": "Barnwell Baptist Church, Howard Road, Cambridge",
+      "takes": "textiles",
+      "closed": false,
+      "lat": 52.2161563,
+      "lon": 0.1628335,
+      "found_as": "Barnwell Baptist Church, Howard Road, Barnwell, Cambridge, Cambridgesh",
+      "nearest_m": 119,
+      "osm_kinds": [],
+      "n_near": 0,
+      "verdict": "no OSM point within 100 m (nearest 119 m)"
+    },
+    {
+      "name": "Kilmaine Close",
+      "query": "Kilmaine Close, Cambridge",
+      "takes": "batteries textiles",
+      "closed": false,
+      "lat": 52.2331172,
+      "lon": 0.1353505,
+      "found_as": "Kilmaine Close, Q041-Kings Court, Cambridge, Chesterton, Cambridge, Ca",
+      "nearest_m": 44,
+      "osm_kinds": [
+        "batteries",
+        "other",
+        "textiles"
+      ],
+      "n_near": 4,
+      "verdict": "OK"
+    },
+    {
+      "name": "Kingsway",
+      "query": "Kingsway, Cambridge",
+      "takes": "textiles",
+      "closed": false,
+      "lat": 52.2254336,
+      "lon": 0.120568,
+      "found_as": "Kingsway, Chesterton, Cambridge, Cambridgeshire, Cambridgeshire and Pe",
+      "nearest_m": 366,
+      "osm_kinds": [],
+      "n_near": 0,
+      "verdict": "no OSM point within 100 m (nearest 366 m)"
+    },
+    {
+      "name": "Lammas Land",
+      "query": "Lammas Land car park, Cambridge",
+      "takes": "batteries textiles",
+      "closed": false,
+      "lat": 52.1951931,
+      "lon": 0.1147919,
+      "found_as": "Lammas Land car park, Driftway, Newnham, Cambridge, Cambridgeshire, Ca",
+      "nearest_m": 30,
+      "osm_kinds": [
+        "batteries",
+        "textiles"
+      ],
+      "n_near": 1,
+      "verdict": "OK"
+    },
+    {
+      "name": "Newmarket Road (Tesco)",
+      "query": "Tesco, Newmarket Road, Cambridge",
+      "takes": "batteries textiles",
+      "closed": false,
+      "lat": null,
+      "lon": null,
+      "found_as": "",
+      "nearest_m": null,
+      "osm_kinds": [],
+      "verdict": "council site could not be placed (search found nothing)"
+    },
+    {
+      "name": "Osprey Drive",
+      "query": "Osprey Drive, Cambridge",
+      "takes": "textiles",
+      "closed": true,
+      "lat": 52.1706711,
+      "lon": 0.106433,
+      "found_as": "Osprey Drive, Trumpington, Cambridge, Cambridgeshire, Cambridgeshire a",
+      "nearest_m": 139,
+      "osm_kinds": [],
+      "n_near": 0,
+      "verdict": "no OSM point within 100 m (nearest 139 m)"
+    },
+    {
+      "name": "Pool Way (Abbey pool)",
+      "query": "Abbey Pool, Pool Way, Cambridge",
+      "takes": "batteries textiles",
+      "closed": false,
+      "lat": 52.2092857,
+      "lon": 0.1545587,
+      "found_as": "Abbey Leisure Centre, Pool Way, Barnwell, Cambridge, Cambridgeshire, C",
+      "nearest_m": 70,
+      "osm_kinds": [
+        "batteries",
+        "textiles"
+      ],
+      "n_near": 2,
+      "verdict": "OK"
+    },
+    {
+      "name": "St Catherine's Road (Meadows)",
+      "query": "Meadows Community Centre, Cambridge",
+      "takes": "textiles",
+      "closed": true,
+      "lat": 52.230471,
+      "lon": 0.1190375,
+      "found_as": "Meadows Community Centre, Arbury Road, Chesterton, Cambridge, Cambridg",
+      "nearest_m": 34,
+      "osm_kinds": [
+        "glass",
+        "other"
+      ],
+      "n_near": 3,
+      "verdict": "OSM point there, missing: textiles"
+    },
+    {
+      "name": "Wulfstan Way",
+      "query": "Wulfstan Way, Cambridge",
+      "takes": "textiles",
+      "closed": false,
+      "lat": 52.1819633,
+      "lon": 0.1527225,
+      "found_as": "Wulfstan Way, Romsey, Cambridge, Cambridgeshire, Cambridgeshire and Pe",
+      "nearest_m": 168,
+      "osm_kinds": [],
+      "n_near": 0,
+      "verdict": "no OSM point within 100 m (nearest 168 m)"
+    }
+  ],
+  "osm_only": {
+    "glass": {
+      "in_box": 64,
+      "not_near_a_council_site": 61
+    },
+    "textiles": {
+      "in_box": 34,
+      "not_near_a_council_site": 30
+    },
+    "batteries": {
+      "in_box": 12,
+      "not_near_a_council_site": 8
+    }
+  }
+}
