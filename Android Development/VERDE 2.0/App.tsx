@@ -12,6 +12,7 @@ import { HelpScreen } from './src/screens/HelpScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { InfoScreen } from './src/screens/InfoScreen';
+import type { Chip as MapChip } from './src/logic/mapData';
 import { LocalScanProvider } from './src/scan/LocalScan';
 import { BinDaysScreen, ExampleScreen } from './src/screens/PlaceholderScreens';
 import { MapScreen } from './src/screens/MapScreen';
@@ -30,7 +31,7 @@ export type TabParams = {
   Home: undefined;
   Scan: undefined;
   Ask: { prefill?: string } | undefined;
-  Map: undefined;
+  Map: { chip?: MapChip } | undefined;
   BinDays: undefined;
   Profile: undefined;
   Account: undefined;

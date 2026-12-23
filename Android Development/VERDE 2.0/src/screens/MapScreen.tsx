@@ -2,6 +2,7 @@
 // Phase 1: you say where you are by tapping the map. A "Use my location" button comes with the next app build.
 // Data (c) OpenStreetMap contributors.
 
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandHeader } from '../components/BrandHeader';
@@ -27,6 +28,7 @@ import { MapCanvas, type MapMode, type RouteLine } from '../map/MapCanvas';
 import { MAX_ZOOM, MIN_ZOOM, START_CENTRE, START_ZOOM } from '../map/config';
 import { pinColour } from '../map/pinColour';
 import { useSettings } from '../state/settings';
+import type { TabParams } from '../../App';
 
 const CHIPS: { id: ChipId; label: string }[] = [
   { id: 'recycling', label: 'Recycling' },
@@ -40,7 +42,7 @@ const TILE_ERRORS_BEFORE_LINES = 4;
 /** A tapped spot further than this from any street we have is probably not on the map. */
 const MAX_SNAP_METRES = 400;
 
-export function MapScreen() {
+export function MapScreen({ route, navigation }: BottomTabScreenProps<TabParams, 'Map'>) {
   const { palette } = useSettings();
   const loaded = useMemo<{ data: MapData } | { error: string }>(() => {
     try {
@@ -63,10 +65,30 @@ export function MapScreen() {
       </Screen>
     );
   }
-  return <MapBody data={loaded.data} palette={palette} />;
+  // The scan result and Ask Verde open this tab with a bin type already chosen. We use it once, then clear it,
+  // so coming back to the tab later keeps whatever the person picked.
+  const wantedChip = route.params?.chip;
+  return (
+    <MapBody
+      data={loaded.data}
+      palette={palette}
+      wantedChip={wantedChip}
+      onWantedUsed={() => navigation.setParams({ chip: undefined })}
+    />
+  );
 }
 
-function MapBody({ data, palette }: { data: MapData; palette: ReturnType<typeof useSettings>['palette'] }) {
+function MapBody({
+  data,
+  palette,
+  wantedChip,
+  onWantedUsed,
+}: {
+  data: MapData;
+  palette: ReturnType<typeof useSettings>['palette'];
+  wantedChip?: ChipId;
+  onWantedUsed: () => void;
+}) {
   const graph = data.graph;
   const [chip, setChip] = useState<ChipId>('recycling');
   const [mode, setMode] = useState<MapMode>('map');
@@ -89,6 +111,16 @@ function MapBody({ data, palette }: { data: MapData; palette: ReturnType<typeof 
     }, 2000);
     return () => clearTimeout(timer);
   }, [graph, data.bins]);
+
+  useEffect(() => {
+    if (!wantedChip) return;
+    setChip(wantedChip);
+    setRouteOn(false);
+    setSelectedId(null);
+    setNotice(null);
+    onWantedUsed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedChip]);
 
   const shown = useMemo(() => data.bins.filter((b) => binMatchesChip(b, chip)), [data.bins, chip]);
   const selected: MapBin | null = useMemo(() => shown.find((b) => b.id === selectedId) ?? null, [shown, selectedId]);

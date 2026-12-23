@@ -2,11 +2,13 @@
 // If the model isn't sure, we say so and show the likeliest classes.
 
 import React, { useMemo, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ScanOutcome } from '../api/pi';
 import { Body, Button, Card, Chip } from '../components/ui';
 import { WhatsAppSheet } from '../components/WhatsAppSheet';
 import { buildScanPayload } from '../logic/handoff';
+import { homeBinNote, mapOptionForClass, SHOW_ON_MAP_LABEL } from '../logic/mapLinks';
+import type { Chip as MapChip } from '../logic/mapData';
 import { CLASSES, classFromLabel, WasteClass } from '../logic/waste';
 import { useSettings } from '../state/settings';
 import { binColour } from '../theme/colors';
@@ -15,9 +17,11 @@ interface Props {
   outcome: ScanOutcome;
   onScanAgain: () => void;
   onAsk: (question: string) => void;
+  /** Opens the Map tab with only this bin type switched on. */
+  onShowMap: (chip: MapChip) => void;
 }
 
-export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
+export function ResultScreen({ outcome, onScanAgain, onAsk, onShowMap }: Props) {
   const { palette } = useSettings();
   const { result } = outcome;
 
@@ -46,6 +50,9 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
   const warnings = usingPi ? (result.warnings ?? []) : [];
   const why = usingPi ? result.why_it_matters : null;
   const binName = usingPi && result.bin ? result.bin : shown.bin.label;
+  // Outside the house (glass bank, textile bank, battery drop-off): a map tile. At home: a line saying no trip is needed.
+  const mapOption = mapOptionForClass(shown.id);
+  const homeNote = mapOption ? null : homeBinNote(shown.bin.id);
 
   // What "Continue on WhatsApp" sends: the answer as shown here (including a type the person picked by hand)
   const handoff = buildScanPayload({
@@ -141,7 +148,32 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
         </Card>
       )}
 
-      {/* 3. Next actions */}
+      {/* 3. What next? */}
+      <Card>
+        <Text style={[styles.cardTitle, { color: palette.text }]}>What next?</Text>
+        {!!homeNote && (
+          <View style={[styles.homeNote, { backgroundColor: palette.accentSoft }]}>
+            <Text style={[styles.homeNoteText, { color: palette.text }]}>{homeNote}</Text>
+          </View>
+        )}
+        <View style={styles.nextList}>
+          <NextRow
+            title="Ask Verde about this"
+            onPress={() => onAsk(`Where does ${shown.label.toLowerCase()} go?`)}
+          />
+          {mapOption && (
+            <NextRow
+              title={mapOption.title}
+              subtitle={SHOW_ON_MAP_LABEL}
+              label={`${SHOW_ON_MAP_LABEL}: ${mapOption.title}`}
+              dot={binColour(mapOption.bin, palette)}
+              onPress={() => onShowMap(mapOption.chip)}
+            />
+          )}
+          <NextRow title="Continue on WhatsApp" onPress={() => setWhatsappOpen(true)} />
+        </View>
+      </Card>
+
       <View style={styles.actions}>
         {usingPi && !uncertain && (
           <Button
@@ -150,12 +182,6 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
             onPress={() => setOverride(CLASSES[predicted.similar])}
           />
         )}
-        <Button
-          kind="secondary"
-          label="Ask Verde about this"
-          onPress={() => onAsk(`Where does ${shown.label.toLowerCase()} go?`)}
-        />
-        <Button kind="secondary" label="Continue on WhatsApp" onPress={() => setWhatsappOpen(true)} />
         <Button label="Scan another item" onPress={onScanAgain} />
       </View>
 
@@ -176,6 +202,40 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
   );
 }
 
+function NextRow({
+  title,
+  subtitle,
+  label,
+  dot,
+  onPress,
+}: {
+  title: string;
+  subtitle?: string;
+  label?: string;
+  dot?: string;
+  onPress: () => void;
+}) {
+  const { palette } = useSettings();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label ?? title}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.nextRow,
+        { backgroundColor: palette.surfaceAlt, borderColor: palette.border, opacity: pressed ? 0.85 : 1 },
+      ]}
+    >
+      {!!dot && <View style={[styles.nextDot, { backgroundColor: dot }]} />}
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.nextTitle, { color: palette.text }]}>{title}</Text>
+        {!!subtitle && <Text style={[styles.nextSub, { color: palette.textMuted }]}>{subtitle}</Text>}
+      </View>
+      <Text style={[styles.nextArrow, { color: palette.accent }]}>→</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   scroll: { padding: 20, gap: 14, paddingBottom: 40 },
   banner: { borderRadius: 24, borderWidth: 2, padding: 20, gap: 6 },
@@ -190,6 +250,14 @@ const styles = StyleSheet.create({
   stepNum: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   stepText: { flex: 1, fontSize: 16, lineHeight: 23 },
   actions: { gap: 10, marginTop: 6 },
+  homeNote: { borderRadius: 12, padding: 12, marginBottom: 10 },
+  homeNoteText: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
+  nextList: { gap: 8 },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, minHeight: 52 },
+  nextDot: { width: 14, height: 14, borderRadius: 7 },
+  nextTitle: { fontSize: 16, fontWeight: '700' },
+  nextSub: { fontSize: 13, marginTop: 1 },
+  nextArrow: { fontSize: 22, fontWeight: '800' },
   timing: { textAlign: 'center', fontSize: 12, marginTop: 6 },
   photoBox: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   photo: { width: '100%', height: 200 },

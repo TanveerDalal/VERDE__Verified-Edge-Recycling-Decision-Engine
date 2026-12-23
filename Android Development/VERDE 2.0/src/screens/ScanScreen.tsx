@@ -115,6 +115,10 @@ export function ScanScreen({ navigation }: Props) {
             setOutcome(null);
             navigation.navigate('Ask', { prefill: question });
           }}
+          onShowMap={(chip) => {
+            setOutcome(null);
+            navigation.navigate('Map', { chip });
+          }}
         />
       </Screen>
     );

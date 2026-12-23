@@ -15,7 +15,9 @@ import { ask } from '../api/llama';
 import { BrandHeader } from '../components/BrandHeader';
 import { Chip, Screen } from '../components/ui';
 import { WhatsAppSheet } from '../components/WhatsAppSheet';
+import { MapCard } from '../components/MapCard';
 import { buildChatPayload } from '../logic/handoff';
+import { homeBinNoteForQuestion, mapOptionForQuestion, type MapOption, OPEN_MAP_CHIP, OPEN_MAP_LABEL } from '../logic/mapLinks';
 import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
 import { Engine, useSettings } from '../state/settings';
 import type { TabParams } from '../../App';
@@ -25,6 +27,10 @@ interface Msg {
   from: 'user' | 'verde';
   text: string;
   source?: string;
+  /** The map card under this reply (glass, textile or battery items). Added by the app, not by Llama. */
+  map?: MapOption;
+  /** "No trip needed" line under this reply (mixed recycling, food or general waste). */
+  homeNote?: string;
 }
 
 const NEXT_ENGINE: Record<Engine, Engine> = { phone: 'pi', pi: 'builtin', builtin: 'phone' };
@@ -67,7 +73,12 @@ export function AskScreen({ route, navigation }: Props) {
         token: settings.llamaToken,
         local: brain.askLocal,
       });
-      setMessages((m) => [...m, { id: id(), from: 'verde', text: answer.text, source: answer.source }]);
+      // The app looks at the item, so the small model cannot forget the card or invent one. Safety replies get neither.
+      const extras =
+        answer.kind === 'safety'
+          ? {}
+          : { map: mapOptionForQuestion(question) ?? undefined, homeNote: homeBinNoteForQuestion(question) ?? undefined };
+      setMessages((m) => [...m, { id: id(), from: 'verde', text: answer.text, source: answer.source, ...extras }]);
       setTyping(false);
     },
     [typing, settings.engine, settings.piAddress, settings.llamaToken, brain.askLocal],
@@ -116,7 +127,9 @@ export function AskScreen({ route, navigation }: Props) {
           data={messages}
           keyExtractor={(m) => m.id}
           contentContainerStyle={styles.list}
-          renderItem={({ item }) => <Bubble msg={item} />}
+          renderItem={({ item }) => (
+            <Bubble msg={item} onOpenMap={(chip) => navigation.navigate('Map', { chip })} />
+          )}
           ListFooterComponent={
             <Text
               accessibilityLiveRegion="polite"
@@ -128,6 +141,7 @@ export function AskScreen({ route, navigation }: Props) {
         />
 
         <View style={styles.quickRow}>
+          <Chip selected label={OPEN_MAP_LABEL} onPress={() => navigation.navigate('Map', { chip: OPEN_MAP_CHIP })} />
           <Chip label="WhatsApp chat" onPress={() => setWhatsappOpen(true)} />
         </View>
 
@@ -169,7 +183,7 @@ export function AskScreen({ route, navigation }: Props) {
   );
 }
 
-function Bubble({ msg }: { msg: Msg }) {
+function Bubble({ msg, onOpenMap }: { msg: Msg; onOpenMap: (chip: MapOption['chip']) => void }) {
   const { palette } = useSettings();
   const mine = msg.from === 'user';
   return (
@@ -188,6 +202,8 @@ function Bubble({ msg }: { msg: Msg }) {
           {msg.text}
         </Text>
       </View>
+      {!!msg.homeNote && <Text style={[styles.homeNote, { color: palette.textMuted }]}>{msg.homeNote}</Text>}
+      {msg.map && <MapCard option={msg.map} onPress={() => onOpenMap(msg.map!.chip)} />}
       {!!msg.source && <Text style={[styles.source, { color: palette.textMuted }]}>{msg.source}</Text>}
     </View>
   );
@@ -199,6 +215,7 @@ const styles = StyleSheet.create({
   bubbleWrap: { gap: 4 },
   bubble: { maxWidth: '86%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
   source: { fontSize: 11, marginHorizontal: 6, maxWidth: '86%' },
+  homeNote: { fontSize: 13, marginHorizontal: 6, maxWidth: '86%' },
   typing: { fontSize: 13, marginLeft: 8, marginTop: 4 },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   inputRow: {
@@ -218,4 +235,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-});
+});
