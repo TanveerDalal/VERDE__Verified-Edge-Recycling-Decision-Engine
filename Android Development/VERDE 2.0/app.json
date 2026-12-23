@@ -41,6 +41,14 @@
         }
       ],
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Verde uses your location to find the recycling points closest to you. It stays on your phone.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

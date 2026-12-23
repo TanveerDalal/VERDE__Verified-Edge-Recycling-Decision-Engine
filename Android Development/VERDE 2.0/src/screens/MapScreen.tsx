@@ -1,5 +1,5 @@
 // Map tab: recycling points around Cambridge from OpenStreetMap, with walking distances and routes along real streets.
-// Phase 1: you say where you are by tapping the map. A "Use my location" button comes with the next app build.
+// You say where you are by tapping the map. In a build that includes the location module, "Use my location" works too.
 // Data (c) OpenStreetMap contributors.
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -24,6 +24,8 @@ import {
 } from '../logic/mapText';
 import { describeBenchmark, routeBenchmark } from '../logic/routeBenchmark';
 import { nearestBins, pathCoordinates, shortestPath, snapToGraph } from '../logic/routing';
+import { afterAsk, firstStep, judgePosition, LOCATION_TEXT } from '../logic/locationFlow';
+import { askPermission, currentPosition, locationAvailable, permissionNow } from '../map/location';
 import { MapCanvas, type MapMode, type RouteLine } from '../map/MapCanvas';
 import { MAX_ZOOM, MIN_ZOOM, START_CENTRE, START_ZOOM } from '../map/config';
 import { pinColour } from '../map/pinColour';
@@ -98,6 +100,10 @@ function MapBody({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [routeOn, setRouteOn] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [explainOpen, setExplainOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
+  // The button only shows in a build that has the location module. Otherwise the map works by tapping, as before.
+  const canLocate = useMemo(() => locationAvailable(), []);
   const size = useRef({ width: 0, height: 0 });
   const tileErrors = useRef(0);
 
@@ -209,6 +215,35 @@ function MapBody({
     setMe(p);
   }
 
+  // "Use my location": explain once, ask the phone, find the position. Tapping the map always still works.
+  async function findMe() {
+    if (locating) return;
+    setNotice(null);
+    const step = firstStep(await permissionNow());
+    if (step === 'blocked') return setNotice(LOCATION_TEXT.blocked);
+    if (step === 'explain') return setExplainOpen(true);
+    await locateNow();
+  }
+
+  async function explainYes() {
+    setExplainOpen(false);
+    const after = afterAsk(await askPermission());
+    if (after === 'blocked') return setNotice(LOCATION_TEXT.blocked);
+    if (after === 'declined') return setNotice(LOCATION_TEXT.declined);
+    await locateNow();
+  }
+
+  async function locateNow() {
+    setLocating(true);
+    const here = judgePosition(await currentPosition(), data.box);
+    setLocating(false);
+    if (here.kind === 'unavailable') return setNotice(LOCATION_TEXT.unavailable);
+    if (here.kind === 'outside') return setNotice(LOCATION_TEXT.outside);
+    setNotice(null);
+    setMe(here.at);
+    setCentre(here.at);
+  }
+
   function moveCentre(c: LatLon) {
     const [south, west, north, east] = data.box;
     setCentre({ lat: Math.min(north, Math.max(south, c.lat)), lon: Math.min(east, Math.max(west, c.lon)) });
@@ -306,10 +341,27 @@ function MapBody({
           </View>
         ) : null}
 
+        {explainOpen ? (
+          <Card>
+            <Text style={[styles.heading, { color: palette.text }]}>{LOCATION_TEXT.explainTitle}</Text>
+            <Body>{LOCATION_TEXT.explainBody}</Body>
+            <View style={{ height: 10 }} />
+            <Button label={LOCATION_TEXT.explainYes} onPress={explainYes} />
+            <View style={{ height: 8 }} />
+            <Button kind="secondary" label={LOCATION_TEXT.explainNo} onPress={() => setExplainOpen(false)} />
+          </Card>
+        ) : null}
+
         {!me ? (
           <Card>
             <Body>{SET_SPOT_HINT}</Body>
             <Body muted>Then you will see the nearest recycling points and how far it is to walk.</Body>
+            {canLocate && !explainOpen ? (
+              <>
+                <View style={{ height: 10 }} />
+                <Button kind="secondary" label={LOCATION_TEXT.button} loading={locating} onPress={findMe} />
+              </>
+            ) : null}
           </Card>
         ) : (
           <Card>
@@ -342,6 +394,12 @@ function MapBody({
             )}
             <View style={{ height: 10 }} />
             <Button label="Pick the nearest for me" onPress={pickNearest} />
+            {canLocate && !explainOpen ? (
+              <>
+                <View style={{ height: 8 }} />
+                <Button kind="secondary" label={LOCATION_TEXT.button} loading={locating} onPress={findMe} />
+              </>
+            ) : null}
           </Card>
         )}
 
