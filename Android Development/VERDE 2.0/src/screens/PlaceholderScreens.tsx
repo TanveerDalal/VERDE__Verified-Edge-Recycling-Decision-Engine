@@ -1,4 +1,4 @@
-// Bin days, Discounts and Inbox are in the design but need real data (council collection dates and so on).
+// Discounts and Inbox are in the design but need real data.
 // Until then they show clearly labelled example content, so nobody mistakes it for the real thing.
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -15,30 +15,6 @@ function ExampleNote() {
     <View style={[styles.note, { backgroundColor: palette.accentSoft, borderColor: palette.border }]}>
       <Text style={{ color: palette.text, fontSize: 13 }}>Example data only. The real thing comes in a later update.</Text>
     </View>
-  );
-}
-
-const DAYS = [
-  { when: 'Tomorrow', what: 'Blue bin (recycling)' },
-  { when: 'Next week', what: 'Black bin (general waste)' },
-  { when: 'In two weeks', what: 'Green bin (garden and food)' },
-];
-
-export function BinDaysScreen() {
-  const { palette } = useSettings();
-  return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <BrandHeader title="Bin days" subtitle="When each bin goes out" />
-        <ExampleNote />
-        {DAYS.map((d) => (
-          <Card key={d.when}>
-            <Text style={{ color: palette.textMuted, fontSize: 12, fontWeight: '700' }}>{d.when.toUpperCase()}</Text>
-            <Text style={[styles.title, { color: palette.text, marginTop: 4 }]}>{d.what}</Text>
-          </Card>
-        ))}
-      </ScrollView>
-    </Screen>
   );
 }
 
