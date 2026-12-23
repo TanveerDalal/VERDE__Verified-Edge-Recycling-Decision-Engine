@@ -17,6 +17,7 @@ export interface FakeHub extends HubApi {
   connected: boolean;
   down: boolean;
   asked: { sender: string; question: string; fact: string }[];
+  scanned: { sender: string; mime: string; image: string }[];
   seenIds: Set<string>;
   connects: number;
 }
@@ -27,6 +28,7 @@ export function fakeHub(mode: Mode = 'pi'): FakeHub {
     connected: true,
     down: false,
     asked: [],
+    scanned: [],
     seenIds: new Set(),
     connects: 0,
     async getMode() {
@@ -46,6 +48,10 @@ export function fakeHub(mode: Mode = 'pi'): FakeHub {
     },
     async ask(job) {
       h.asked.push(job);
+      return h.connected ? 'sent' : 'not_connected';
+    },
+    async scan(job) {
+      h.scanned.push(job);
       return h.connected ? 'sent' : 'not_connected';
     },
     async connect() {

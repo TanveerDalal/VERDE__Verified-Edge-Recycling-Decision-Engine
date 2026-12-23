@@ -11,11 +11,17 @@ Raspberry Pi. The VERDE app chooses which side answers, and the two sides never 
 If the chosen side is down, the person is told so in WhatsApp (and the app shows it). Nothing falls back to the other side.
 In phone mode, if the phone connects but takes longer than 60 seconds, the person gets the checked answer with a note saying so.
 
-Not in phone mode yet: photos and "Continue on WhatsApp" (the person gets a clear message). They come in the next stages.
+Photos in phone mode: the Worker fetches the picture from Meta with its own token (normal JPEG photos up to 3 MB), passes it
+straight to the phone over the live line, and the scan model on the phone works out the item. The Worker writes the reply in the
+same layout as the Pi's and ends it with "Scanned by the VERDE scan model, running on your phone". If the phone is not connected,
+is too slow (60 seconds) or its scan model is not ready, the person is told that; the photo is never sent to the Pi.
+
+Not in phone mode yet: "Continue on WhatsApp" (the person gets a clear message). It comes in the next stage.
 
 ## What it never does
-- Never stores messages, phone numbers or photos. The only thing kept is the mode, the last 200 message ids (so Meta's retries
-  are not answered twice) and up to 20 questions that are waiting for the phone (deleted when answered or timed out).
+- Never stores messages, phone numbers or photos. A photo only passes through while it is handed to the phone. The only things kept are
+  the mode, the last 200 message ids (so Meta's retries are not answered twice) and up to 20 questions or photos that are waiting
+  for the phone (just who to answer, never the picture; deleted when answered or timed out).
 - Never accepts an unsigned or wrongly signed call from Meta, or an app call without the device key.
 - Never keeps secrets in this repo. They are set with `npx wrangler secret put NAME` and live only in Cloudflare.
 - The log only has lines like `forward to pi: HTTP 200`. Never message text or numbers.

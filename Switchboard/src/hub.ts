@@ -76,6 +76,8 @@ export class PhoneHub {
       }
       case '/ask':
         return json({ result: await this.core.ask((await req.json()) as { sender: string; question: string; fact: string }) });
+      case '/scan':
+        return json({ result: await this.core.scan((await req.json()) as { sender: string; mime: string; image: string }) });
       default:
         return json({ error: 'not found' }, 404);
     }

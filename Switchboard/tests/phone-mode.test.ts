@@ -2,19 +2,44 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, test } from 'node:test';
 import { SAFETY_REPLY, ANSWER_UNKNOWN } from '../src/facts';
-import { HANDOFF_PHONE_MODE_REPLY, PHOTO_PHONE_MODE_REPLY } from '../src/replies';
+import { HANDOFF_PHONE_MODE_REPLY, PHOTO_DOWNLOAD_REPLY, PHOTO_FORMAT_REPLY, PHOTO_TOO_BIG_REPLY } from '../src/replies';
 import { type Ctx, handle } from '../src/router';
 import { ENV, type FakeHub, fakeHub } from './fakes';
 
 const sign = (body: string) => 'sha256=' + createHmac('sha256', ENV.WHATSAPP_APP_SECRET).update(body).digest('hex');
-const call = (id: string, from: string, type: string, text = '') =>
+const call = (id: string, from: string, type: string, text = '', mediaId: string | null = '5550001') =>
   JSON.stringify({
     object: 'whatsapp_business_account',
-    entry: [{ changes: [{ value: { messages: [{ id, from, type, ...(type === 'text' ? { text: { body: text } } : {}) }] } }] }],
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              messages: [
+                {
+                  id,
+                  from,
+                  type,
+                  ...(type === 'text' ? { text: { body: text } } : {}),
+                  ...(type === 'image' && mediaId ? { image: { id: mediaId } } : {}),
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
   });
 
 let hub: FakeHub;
-let fetched: { url: string; body: unknown }[] = [];
+let fetched: { url: string; body: unknown; auth: string | null }[] = [];
+// What Meta's media endpoints answer in each test (changed per test).
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+let media: { info: Response; file: Response };
+const goodMedia = () => ({
+  info: new Response(JSON.stringify({ url: 'https://lookaside.test/photo', mime_type: 'image/jpeg', file_size: 8 }), { status: 200 }),
+  file: new Response(JPEG, { status: 200 }),
+});
 let logged: string[] = [];
 let pending: Promise<unknown>[] = [];
 const ctx: Ctx = { waitUntil: (p) => void pending.push(p) };
@@ -26,9 +51,16 @@ beforeEach(() => {
   fetched = [];
   logged = [];
   pending = [];
+  media = goodMedia();
   globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url);
-    fetched.push({ url: u, body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body });
+    fetched.push({
+      url: u,
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body,
+      auth: (init?.headers as Record<string, string> | undefined)?.authorization ?? null,
+    });
+    if (/^https:\/\/graph\.facebook\.com\/v23\.0\/\d+$/.test(u)) return media.info;
+    if (u === 'https://lookaside.test/photo') return media.file;
     return new Response(u.endsWith('/health') ? '{"status":"ok"}' : '{}', { status: 200 });
   }) as typeof fetch;
   console.log = (...a: unknown[]) => void logged.push(a.join(' '));
@@ -48,7 +80,8 @@ const deliver = async (body: string, env = ENV) => {
   await Promise.all(pending);
   return res;
 };
-const graphSends = () => fetched.filter((f) => f.url.startsWith('https://graph.facebook.com/')).map((f) => (f.body as { to: string; text: { body: string } }));
+const graphSends = () =>
+  fetched.filter((f) => f.url.startsWith('https://graph.facebook.com/') && f.body).map((f) => f.body as { to: string; text: { body: string } });
 const toPi = () => fetched.filter((f) => f.url === ENV.PI_WEBHOOK_URL);
 const api = (path: string, init: RequestInit = {}, key: string | null = ENV.DEVICE_TOKEN) =>
   handle(new Request(`https://sb.example.test${path}`, { ...init, headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), ...(init.headers as object) } }), ENV, ctx, hub);
@@ -83,10 +116,46 @@ test('phone mode: greetings and unknown questions are answered here even with th
   assert.equal(hub.asked.length, 0);
 });
 
-test('phone mode: photos and scan codes get an honest "not in phone mode yet" and do not go to the Pi', async () => {
-  await deliver(call('m4', '447700900001', 'image'));
+test('phone mode: a scan code gets an honest "not in phone mode yet" and does not go to the Pi', async () => {
   await deliver(call('m5', '447700900001', 'text', 'My scan: Z8T24G'));
-  assert.deepEqual(graphSends().map((s) => s.text.body), [PHOTO_PHONE_MODE_REPLY, HANDOFF_PHONE_MODE_REPLY]);
+  assert.deepEqual(graphSends().map((s) => s.text.body), [HANDOFF_PHONE_MODE_REPLY]);
+});
+
+test('phone mode: a photo is fetched with the Worker\'s own token and handed to the phone, nothing is sent yet', async () => {
+  await deliver(call('p1', '447700900001', 'image'));
+  assert.equal(hub.scanned.length, 1);
+  assert.equal(hub.scanned[0]!.sender, '447700900001');
+  assert.equal(hub.scanned[0]!.mime, 'image/jpeg');
+  assert.equal(hub.scanned[0]!.image, Buffer.from(JPEG).toString('base64'));
+  assert.deepEqual(graphSends(), []); // the reply comes when the phone has scanned it
+  assert.ok(fetched.filter((f) => f.url.includes('5550001') || f.url.includes('lookaside')).every((f) => f.auth === `Bearer ${ENV.WHATSAPP_ACCESS_TOKEN}`));
+  assert.equal(toPi().length, 0);
+});
+
+test('phone mode: a photo that is not a JPEG, is too big, or can\'t be downloaded gets a plain reply and is not scanned', async () => {
+  media.info = new Response(JSON.stringify({ url: 'https://lookaside.test/photo', mime_type: 'image/png', file_size: 8 }));
+  await deliver(call('p2', '447700900001', 'image'));
+  media = goodMedia();
+  media.info = new Response(JSON.stringify({ url: 'https://lookaside.test/photo', mime_type: 'image/jpeg', file_size: 9_000_000 }));
+  await deliver(call('p3', '447700900001', 'image'));
+  media = goodMedia();
+  media.info = new Response('no', { status: 404 });
+  await deliver(call('p4', '447700900001', 'image'));
+  await deliver(call('p5', '447700900001', 'image', '', null)); // a photo notice with no picture id
+  assert.deepEqual(graphSends().map((s) => s.text.body), [PHOTO_FORMAT_REPLY, PHOTO_TOO_BIG_REPLY, PHOTO_DOWNLOAD_REPLY, PHOTO_DOWNLOAD_REPLY]);
+  assert.equal(hub.scanned.length, 0);
+});
+
+test('phone mode: a file that says JPEG but is not one is refused', async () => {
+  media.file = new Response(new Uint8Array([1, 2, 3, 4, 5]));
+  await deliver(call('p6', '447700900001', 'image'));
+  assert.deepEqual(graphSends().map((s) => s.text.body), [PHOTO_FORMAT_REPLY]);
+});
+
+test('the log never holds a photo id or a sender', async () => {
+  await deliver(call('p7', '447700900001', 'image'));
+  assert.ok(!logged.join('\n').includes('5550001'));
+  assert.ok(!logged.join('\n').includes('447700900001'));
 });
 
 test('phone mode: a repeat of the same message id is handled once', async () => {

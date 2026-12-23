@@ -5,6 +5,8 @@ export interface Incoming {
   from: string;
   type: string;
   text: string;
+  /** For a photo: Meta's id for the picture (never the picture itself). */
+  mediaId?: string;
 }
 
 export function parseIncoming(raw: string): Incoming[] {
@@ -22,13 +24,14 @@ export function parseIncoming(raw: string): Incoming[] {
     for (const change of entry.changes as { value?: { messages?: unknown } }[]) {
       const messages = change?.value?.messages;
       if (!Array.isArray(messages)) continue;
-      for (const m of messages as { id?: unknown; from?: unknown; type?: unknown; text?: { body?: unknown } }[]) {
+      for (const m of messages as { id?: unknown; from?: unknown; type?: unknown; text?: { body?: unknown }; image?: { id?: unknown } }[]) {
         if (typeof m?.id !== 'string' || typeof m.from !== 'string') continue;
         out.push({
           id: m.id,
           from: m.from,
           type: typeof m.type === 'string' ? m.type : 'unknown',
           text: m.type === 'text' && typeof m.text?.body === 'string' ? m.text.body : '',
+          ...(m.type === 'image' && typeof m.image?.id === 'string' ? { mediaId: m.image.id } : {}),
         });
       }
     }

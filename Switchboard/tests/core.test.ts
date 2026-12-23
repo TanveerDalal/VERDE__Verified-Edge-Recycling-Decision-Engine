@@ -133,3 +133,84 @@ test('Meta retries are recognised', async () => {
   assert.equal(await t.core.seen('wamid.1'), false);
   assert.equal(await t.core.seen('wamid.1'), true);
 });
+
+// ---- photos ----
+import { SCAN_FAILED_REPLY, SCAN_TIMEOUT_REPLY } from '../src/replies';
+import { SCAN_FOOTER } from '../src/scanReply';
+
+const PHOTO = { sender: '447700900001', mime: 'image/jpeg', image: 'AAAA' };
+const RESULT = {
+  label: 'Batteries or electricals',
+  confidence: 0.94,
+  uncertain: false,
+  bin: 'Special collection point',
+  steps: ['Do not put it in household recycling', 'Take batteries to a shop'],
+  warnings: ['Tape the terminals'],
+  why_it_matters: 'Batteries contain hazardous materials.',
+};
+const scanned = (id: string, result: unknown = RESULT) => JSON.stringify({ type: 'scanned', id, result });
+
+test('a photo goes to the phone, is not kept, and the scan result goes to the person with the phone footer', async () => {
+  const t = setup();
+  assert.equal(await t.core.scan(PHOTO), 'sent');
+  assert.deepEqual(JSON.parse(t.wire[0]!), { type: 'scan', id: 'job1', mime: 'image/jpeg', image: 'AAAA' });
+  assert.ok(!JSON.stringify([...t.store.entries()]).includes('AAAA')); // the picture is never written down
+  await t.core.onPhoneMessage(scanned('job1'));
+  assert.equal(t.sent.length, 1);
+  assert.equal(t.sent[0]!.to, '447700900001');
+  assert.ok(t.sent[0]!.body.startsWith('\u267B\uFE0F Batteries or electricals (94% sure)\nPut it in: Special collection point'));
+  assert.ok(t.sent[0]!.body.endsWith(SCAN_FOOTER));
+  await t.core.onPhoneMessage(scanned('job1')); // used once
+  assert.equal(t.sent.length, 1);
+});
+
+test('photo with no phone connected: the person is told, nothing is queued or kept', async () => {
+  const t = setup();
+  t.dropSocket();
+  assert.equal(await t.core.scan(PHOTO), 'not_connected');
+  assert.deepEqual(t.sent.map((s) => s.body), [NOT_CONNECTED_REPLY]);
+  assert.equal(t.store.get('pending'), undefined);
+});
+
+test('the phone saying it could not scan, or sending rubbish, gets an honest reply (never a guess)', async () => {
+  const t = setup();
+  await t.core.scan(PHOTO);
+  await t.core.onPhoneMessage(JSON.stringify({ type: 'scan_failed', id: 'job1' }));
+  await t.core.scan(PHOTO);
+  await t.core.onPhoneMessage(scanned('job2', { nothing: true }));
+  await t.core.scan(PHOTO);
+  await t.core.onPhoneMessage(scanned('job3', 'not an object'));
+  assert.deepEqual(t.sent.map((s) => s.body), [SCAN_FAILED_REPLY, SCAN_FAILED_REPLY, SCAN_FAILED_REPLY]);
+});
+
+test('a question can only be answered by an answer, and a photo only by a scan result', async () => {
+  const t = setup();
+  await t.core.ask(JOB); // job1
+  await t.core.scan(PHOTO); // job2
+  await t.core.onPhoneMessage(scanned('job1')); // scan result for a question
+  await t.core.onPhoneMessage(JSON.stringify({ type: 'answer', id: 'job2', text: 'hello' })); // answer for a photo
+  assert.equal(t.sent.length, 0);
+  await t.core.onPhoneMessage(JSON.stringify({ type: 'answer', id: 'job1', text: 'Take them to a shop.' }));
+  await t.core.onPhoneMessage(scanned('job2'));
+  assert.equal(t.sent.length, 2);
+});
+
+test('a photo the phone never scans gets an honest note when the alarm fires, and no checked fact is invented', async () => {
+  const t = setup();
+  await t.core.scan(PHOTO);
+  t.tick(ANSWER_WAIT_MS + 2000);
+  await t.core.onAlarm();
+  assert.deepEqual(t.sent.map((s) => s.body), [SCAN_TIMEOUT_REPLY]);
+  await t.core.onPhoneMessage(scanned('job1')); // too late: ignored
+  assert.equal(t.sent.length, 1);
+});
+
+test('the scan result is trimmed to plain, sensible text', async () => {
+  const t = setup();
+  await t.core.scan(PHOTO);
+  await t.core.onPhoneMessage(scanned('job1', { ...RESULT, label: 'L'.repeat(500), steps: Array.from({ length: 20 }, (_, i) => `step ${i}`), confidence: 7 }));
+  const body = t.sent[0]!.body;
+  assert.ok(body.length < 1500);
+  assert.ok(body.includes('(100% sure)'));
+  assert.ok(!body.includes('6. step'));
+});

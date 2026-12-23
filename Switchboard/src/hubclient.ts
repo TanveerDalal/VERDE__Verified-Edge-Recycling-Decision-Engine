@@ -28,6 +28,7 @@ export function hubClient(ns: HubNamespace): HubApi {
     status: () => call('/status'),
     seen: async (id) => (await post('/seen', { id })).seen === true,
     ask: async (job) => (await post('/ask', job)).result as 'sent' | 'not_connected',
+    scan: async (job) => (await post('/scan', job)).result as 'sent' | 'not_connected',
     connect: (req) => stub().fetch(new Request('https://hub/ws', req)),
   };
 }

@@ -8,8 +8,15 @@ export const NOT_CONNECTED_REPLY =
 export const TIMEOUT_NOTE =
   "\u{1F4F1} Phone mode is on, but your phone didn't answer in time. Open the VERDE app and keep it on screen. This is the checked answer.";
 
-export const PHOTO_PHONE_MODE_REPLY =
-  "Photos don't work in phone mode yet. Ask me in words where something goes, or switch to Pi mode in the VERDE app.";
+export const SCAN_TIMEOUT_REPLY =
+  "\u{1F4F1} Phone mode is on, but your phone didn't scan the photo in time. Open the VERDE app and keep it on screen, then send the photo again.";
+
+export const SCAN_FAILED_REPLY =
+  "\u{1F4F1} Your phone couldn't scan that photo. Open the VERDE app and wait for the scan model to finish loading, then send it again.";
+
+export const PHOTO_FORMAT_REPLY = 'I can only read normal photos. Please send it as a photo, not a file.';
+export const PHOTO_TOO_BIG_REPLY = 'That photo is too big for me. Please send a smaller one.';
+export const PHOTO_DOWNLOAD_REPLY = "I couldn't download that photo from WhatsApp. Please send it again.";
 
 export const HANDOFF_PHONE_MODE_REPLY =
   "Continuing from the app isn't ready in phone mode yet. Ask me your question here, or switch to Pi mode in the VERDE app.";

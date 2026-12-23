@@ -7,7 +7,7 @@
 // Nothing about a message (text, sender, photo) is ever written to the log, only status codes.
 
 import { challengeReply, safeEqual, signatureOk } from './meta';
-import { sendText } from './graph';
+import { fetchPhoto, sendText } from './graph';
 import { type Hub, parseAllowed, phoneFlow } from './flow';
 import { type HubApi, type HubNamespace, hubClient } from './hubclient';
 import { parseIncoming } from './parse';
@@ -108,7 +108,12 @@ async function webhook(req: Request, env: Env, ctx: Ctx, hub: HubApi): Promise<R
   } else {
     const messages = parseIncoming(new TextDecoder().decode(body));
     ctx.waitUntil(
-      phoneFlow(messages, { hub, send: (to, text) => sendText(env, to, text), allowed: parseAllowed(env.WHATSAPP_ALLOWED_NUMBERS) }).catch(() =>
+      phoneFlow(messages, {
+        hub,
+        send: (to, text) => sendText(env, to, text),
+        fetchPhoto: (id) => fetchPhoto(env, id),
+        allowed: parseAllowed(env.WHATSAPP_ALLOWED_NUMBERS),
+      }).catch(() =>
         console.log('phone flow failed'),
       ),
     );
