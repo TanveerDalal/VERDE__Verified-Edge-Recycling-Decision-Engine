@@ -7,7 +7,7 @@ export type WhatsAppBrain = 'pi' | 'phone';
 /** Where something happens: on this phone or on the Raspberry Pi. */
 export type Source = 'phone' | 'pi';
 /** The pages the Account screen opens for each group of settings. */
-export type SettingsSection = 'theme' | 'scan' | 'ask' | 'whatsapp' | 'pi';
+export type SettingsSection = 'theme' | 'scan' | 'ask' | 'whatsapp' | 'switchboard' | 'pi';
 
 export interface Settings {
   piAddress: string; // e.g. 10.230.101.96  (no http://, no port)
@@ -18,10 +18,13 @@ export interface Settings {
   modelSource: Source; // Scan: who checks the photo (which EfficientNet runs). 'phone' by default
   themeMode: ThemeMode;
   modesVersion: number; // 3 = the Phone-first defaults and the separate camera/model choice are in place
-  relaySynced: boolean; // true once the Pi has been told that WhatsApp answers in Phone mode
+  relaySynced: boolean; // no longer used: the switchboard now remembers which side answers WhatsApp
   phoneStopped: boolean; // true after Stop on the notification: Llama stays off on this phone until you start it again
   userName: string; // shown in the Profile greeting. Kept on this phone only
   userEmail: string; // optional, kept on this phone only
+  switchboardAddress: string; // Verde's cloud switchboard, e.g. verde-switchboard.something.workers.dev. Typed on the phone, never in the repo
+  switchboardKey: string; // this phone's key to the switchboard. Typed on the phone, never in the repo
+  verdeWhatsApp: string; // Verde's WhatsApp number as digits with the country code (447...). Typed on the phone, never in the repo
 }
 
 /** Bump when the defaults for the modes change, so phones that already saved settings get moved once. */
@@ -40,6 +43,9 @@ export const DEFAULTS: Settings = {
   phoneStopped: false,
   userName: '',
   userEmail: '',
+  switchboardAddress: '',
+  switchboardKey: '',
+  verdeWhatsApp: '',
 };
 
 type Saved = Partial<Settings> & { photoScan?: unknown; scanMode?: unknown };

@@ -21,7 +21,6 @@ import { ScoreScreen } from './src/screens/ScoreScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { HistoryProvider } from './src/state/history';
 import { type SettingsSection, SettingsProvider, useSettings } from './src/state/settings';
-import { useRelayDefault } from './src/state/useRelayDefault';
 
 // Home, Map, Bin days and Profile are the four tabs in the bottom bar. Every other screen is in the same navigator
 // but the bar doesn't list it: Scan and Ask are opened from Home (Home stays lit), and Account, Settings, History,
@@ -48,7 +47,6 @@ const Tab = createBottomTabNavigator<TabParams>();
 
 function Shell() {
   const { palette, loaded } = useSettings();
-  useRelayDefault();
 
   const navTheme = useMemo<Theme>(
     () => ({

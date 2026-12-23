@@ -5,6 +5,8 @@ import React, { useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ScanOutcome } from '../api/pi';
 import { Body, Button, Card, Chip } from '../components/ui';
+import { WhatsAppSheet } from '../components/WhatsAppSheet';
+import { buildScanPayload } from '../logic/handoff';
 import { CLASSES, classFromLabel, WasteClass } from '../logic/waste';
 import { useSettings } from '../state/settings';
 import { binColour } from '../theme/colors';
@@ -25,6 +27,7 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
   const shown = override ?? predicted;
   const usingPi = override === null;
   const [photoFailed, setPhotoFailed] = useState(false);
+  const [whatsappOpen, setWhatsappOpen] = useState(false);
 
   const confidence = Math.round((result.confidence ?? 0) * 100);
   const uncertain = result.uncertain === true;
@@ -43,6 +46,17 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
   const warnings = usingPi ? (result.warnings ?? []) : [];
   const why = usingPi ? result.why_it_matters : null;
   const binName = usingPi && result.bin ? result.bin : shown.bin.label;
+
+  // What "Continue on WhatsApp" sends: the answer as shown here (including a type the person picked by hand)
+  const handoff = buildScanPayload({
+    label: shown.label,
+    confidence: usingPi ? result.confidence : null,
+    uncertain: usingPi ? uncertain : false,
+    bin: binName,
+    steps,
+    warnings,
+    why,
+  });
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
@@ -141,6 +155,7 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
           label="Ask Verde about this"
           onPress={() => onAsk(`Where does ${shown.label.toLowerCase()} go?`)}
         />
+        <Button kind="secondary" label="Continue on WhatsApp" onPress={() => setWhatsappOpen(true)} />
         <Button label="Scan another item" onPress={onScanAgain} />
       </View>
 
@@ -149,6 +164,14 @@ export function ResultScreen({ outcome, onScanAgain, onAsk }: Props) {
           Answered in {(outcome.roundTripMs / 1000).toFixed(1)} s {outcome.source === 'phone' ? 'on this phone' : 'by the Raspberry Pi'}
         </Text>
       )}
+
+      <WhatsAppSheet
+        visible={whatsappOpen}
+        onClose={() => setWhatsappOpen(false)}
+        variant="scan"
+        payload={handoff}
+        photoUri={photoFailed ? undefined : outcome.photoUri}
+      />
     </ScrollView>
   );
 }

@@ -1,6 +1,6 @@
 // Everything about Llama 3.2 1B on this phone:
 //  - loads the model (only when you choose it) and tells the rest of the app how it is doing
-//  - while "WhatsApp answers with: Phone" is on, answers the questions the Pi hands over, even when
+//  - while "WhatsApp answers with: Phone" is on, answers the questions the switchboard sends down, even when
 //    you are in another app (an Android foreground service keeps Verde and the model alive)
 //
 // The model needs the development build. In Expo Go it can't load, so this file says
@@ -9,7 +9,7 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import React, { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { pollNext, postReply } from '../api/relay';
+import { openLink } from '../api/switchboard';
 import { useSettings } from '../state/settings';
 import type { RunnerProps, RunnerState } from './Runner';
 import { BackgroundState, createBackgroundKeeper } from './background';
@@ -120,8 +120,8 @@ export function PhoneBrainProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   const [worker, setWorker] = useState<PhoneBrain['worker']>({ state: 'stopped', answered: 0 });
-  const address = settings.piAddress;
-  const token = settings.llamaToken;
+  const address = settings.switchboardAddress;
+  const token = settings.switchboardKey;
   const phoneMode = whatsappOnPhone && !!address && !!token;
   const running = phoneMode && llm.status === 'ready';
 
@@ -144,13 +144,17 @@ export function PhoneBrainProvider({ children }: { children: React.ReactNode }) 
       setWorker((w) => ({ ...w, state: 'stopped', error: undefined }));
       return;
     }
+    const link = openLink(address, token);
     const w = startWorker({
-      poll: (signal) => pollNext(address, token, signal),
-      reply: (id, answer) => postReply(address, token, id, answer),
+      poll: (signal) => link.poll(signal),
+      reply: (id, answer) => link.reply(id, answer),
       answer: askLocal,
       onState: (state, info) => setWorker({ state, answered: info.answered, error: info.error }),
     });
-    return () => w.stop();
+    return () => {
+      w.stop();
+      link.close();
+    };
   }, [running, address, token, askLocal]);
 
   // With the screen on and Verde in front, keep the screen awake. Behind another app Android doesn't need it.

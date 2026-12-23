@@ -2,19 +2,20 @@
 // WhatsApp answers, Raspberry Pi. The phone comes first in every list, because it is the default.
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PiError } from '../api/http';
 import { llamaHealth } from '../api/llama';
 import { isPiOnline } from '../api/pi';
-import { getRelayMode, setRelayMode } from '../api/relay';
+import { getStatus, setMode } from '../api/switchboard';
 import { BrandHeader } from '../components/BrandHeader';
 import { Body, Button, Card, Chip, Screen } from '../components/ui';
 import { cleanAddress } from '../logic/address';
+import { cleanWhatsAppNumber, showNumber } from '../logic/handoff';
+import { cleanSwitchboardAddress, describeWhatsApp, type ServerStatus } from '../logic/switchboard';
 import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
 import { describeLocalScan, useLocalScan } from '../scan/LocalScan';
 import type { BackgroundState } from '../phone/background';
-import type { WorkerState } from '../phone/worker';
 import { SettingsSection, ThemeMode, useSettings, WhatsAppBrain } from '../state/settings';
 import type { TabParams } from '../../App';
 
@@ -25,6 +26,7 @@ const TITLES: Record<SettingsSection, string> = {
   scan: 'Scan',
   ask: 'Ask Verde',
   whatsapp: 'WhatsApp answers',
+  switchboard: 'Switchboard',
   pi: 'Raspberry Pi',
 };
 
@@ -47,21 +49,6 @@ function backgroundLine(state: BackgroundState, reason?: string): string | null 
   }
 }
 
-function workerLine(state: WorkerState, answered: number, error?: string): string {
-  switch (state) {
-    case 'waiting':
-      return `✓ Connected to the Pi, waiting for WhatsApp questions (${answered} answered since you opened the app)`;
-    case 'answering':
-      return '… Answering a WhatsApp question on this phone';
-    case 'offline':
-      return `✗ ${error ?? "Can't reach the Pi"} Trying again…`;
-    case 'auth_error':
-      return '✗ The Pi did not accept the Llama token. Check it above.';
-    default:
-      return 'Not connected yet. Phone mode needs the model ready and the Pi address and token filled in.';
-  }
-}
-
 export function SettingsScreen({ navigation, route }: Props) {
   const section: SettingsSection = route.params?.section ?? 'theme';
   const { settings, update, palette } = useSettings();
@@ -73,36 +60,126 @@ export function SettingsScreen({ navigation, route }: Props) {
   const [showToken, setShowToken] = useState(false);
   const [testing, setTesting] = useState(false);
   const [report, setReport] = useState<string | null>(null);
+  const [verdeNumber, setVerdeNumber] = useState(settings.verdeWhatsApp ? showNumber(settings.verdeWhatsApp) : '');
+  const [numberNote, setNumberNote] = useState<string | null>(null);
 
   // Settings load from storage after the first render, so copy them into the inputs once.
   useEffect(() => {
     setAddress(settings.piAddress);
     setToken(settings.llamaToken);
   }, [settings.piAddress, settings.llamaToken]);
-
-  // The Pi remembers which brain answers WhatsApp, so ask it and follow what it says.
-  // Until the app has told the Pi about its Phone-mode default (see useRelayDefault), the app leads and the Pi follows.
   useEffect(() => {
-    if (!settings.relaySynced) return;
+    setVerdeNumber(settings.verdeWhatsApp ? showNumber(settings.verdeWhatsApp) : '');
+  }, [settings.verdeWhatsApp]);
+
+  // The switchboard remembers which side answers WhatsApp, so ask it and follow what it says.
+  const [server, setServer] = useState<ServerStatus | 'unreachable' | 'auth' | null>(null);
+  const [tick, setTick] = useState(0);
+  const [changing, setChanging] = useState(false);
+  const changingRef = useRef(false);
+  const brainRef = useRef(settings.whatsappBrain);
+  brainRef.current = settings.whatsappBrain;
+  const [sbAddress, setSbAddress] = useState(settings.switchboardAddress);
+  const [sbKey, setSbKey] = useState(settings.switchboardKey);
+  const [showKey, setShowKey] = useState(false);
+  const [sbNote, setSbNote] = useState<string | null>(null);
+  const [sbTesting, setSbTesting] = useState(false);
+  const configured = !!settings.switchboardAddress && !!settings.switchboardKey;
+
+  useEffect(() => {
+    setSbAddress(settings.switchboardAddress);
+    setSbKey(settings.switchboardKey);
+  }, [settings.switchboardAddress, settings.switchboardKey]);
+
+  useEffect(() => {
+    if (section !== 'whatsapp' || !configured) {
+      setServer(null);
+      return;
+    }
     let stale = false;
-    getRelayMode(settings.piAddress, settings.llamaToken).then((r) => {
-      if (!stale && r && r.mode !== settings.whatsappBrain) update({ whatsappBrain: r.mode });
-    });
+    const load = async () => {
+      try {
+        const s = await getStatus(settings.switchboardAddress, settings.switchboardKey);
+        if (stale) return;
+        setServer(s);
+        if (!changingRef.current && s.mode !== brainRef.current) update({ whatsappBrain: s.mode });
+      } catch (e) {
+        if (!stale) setServer(e instanceof PiError && e.kind === 'auth' ? 'auth' : 'unreachable');
+      }
+    };
+    void load();
+    const id = setInterval(load, 8000);
     return () => {
       stale = true;
+      clearInterval(id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.piAddress, settings.llamaToken, settings.relaySynced]);
+  }, [section, configured, settings.switchboardAddress, settings.switchboardKey, tick]);
+
+  function saveVerdeNumber() {
+    if (!verdeNumber.trim()) {
+      update({ verdeWhatsApp: '' });
+      setNumberNote('Number removed.');
+      return;
+    }
+    const clean = cleanWhatsAppNumber(verdeNumber);
+    if (!clean) {
+      setNumberNote('That does not look like a phone number. Include the country code, e.g. +44 7700 900123.');
+      return;
+    }
+    update({ verdeWhatsApp: clean });
+    setNumberNote(`Saved: ${showNumber(clean)}`);
+  }
 
   async function chooseBrain(mode: WhatsAppBrain) {
     setBrainNote(null);
+    if (!configured) {
+      setBrainNote('Add the switchboard address and key first (Account → Switchboard).');
+      return;
+    }
+    changingRef.current = true;
+    setChanging(true);
     try {
-      await setRelayMode(cleanAddress(address), token.trim(), mode);
+      await setMode(settings.switchboardAddress, settings.switchboardKey, mode);
       // Choosing Phone again also lifts a Stop that was pressed on the notification.
-      update({ whatsappBrain: mode, piAddress: cleanAddress(address), llamaToken: token.trim(), ...(mode === 'phone' ? { phoneStopped: false } : {}) });
-      setBrainNote(mode === 'phone' ? 'WhatsApp now sends its questions to this phone.' : 'WhatsApp now uses Llama 3.1 8B on the Pi.');
+      update({ whatsappBrain: mode, ...(mode === 'phone' ? { phoneStopped: false } : {}) });
+      setBrainNote(mode === 'phone' ? 'WhatsApp now goes to this phone.' : 'WhatsApp now goes to the Raspberry Pi.');
     } catch (e) {
-      setBrainNote(`${e instanceof PiError ? e.message : 'Could not tell the Pi.'} WhatsApp keeps its current brain.`);
+      setBrainNote(`${e instanceof PiError ? e.message : 'Could not reach the switchboard.'} WhatsApp keeps its current choice.`);
+    } finally {
+      changingRef.current = false;
+      setChanging(false);
+      setTick((t) => t + 1);
+    }
+  }
+
+  function saveSwitchboard() {
+    const addr = sbAddress.trim() ? cleanSwitchboardAddress(sbAddress) : '';
+    if (addr === null) {
+      setSbNote("That doesn't look like a web address. It should look like verde-switchboard.yourname.workers.dev");
+      return;
+    }
+    update({ switchboardAddress: addr, switchboardKey: sbKey.trim() });
+    setSbAddress(addr);
+    setSbNote(null);
+  }
+
+  async function testSwitchboard() {
+    saveSwitchboard();
+    const addr = cleanSwitchboardAddress(sbAddress);
+    if (!addr || !sbKey.trim()) {
+      setSbNote('Fill in both the address and the key first.');
+      return;
+    }
+    setSbTesting(true);
+    setSbNote(null);
+    try {
+      const st = await getStatus(addr, sbKey.trim());
+      setSbNote(`✓ Connected. WhatsApp answers go to ${st.mode === 'phone' ? 'this phone' : 'the Raspberry Pi'}.`);
+    } catch (e) {
+      setSbNote(`✗ ${e instanceof PiError ? e.message : 'Could not connect.'}`);
+    } finally {
+      setSbTesting(false);
     }
   }
 
@@ -219,14 +296,16 @@ export function SettingsScreen({ navigation, route }: Props) {
             <Text style={[styles.title, { color: palette.text }]}>WhatsApp answers with</Text>
             <View style={styles.row}>
               <Chip
-                label="Phone · Llama 3.2 1B"
+                label="This phone"
                 selected={settings.whatsappBrain === 'phone'}
-                onPress={() => chooseBrain('phone')}
+                accessibilityLabel="This phone, Llama 3.2 1B"
+                onPress={() => !changing && chooseBrain('phone')}
               />
               <Chip
-                label="Pi · Llama 3.1 8B"
+                label="Raspberry Pi"
                 selected={settings.whatsappBrain === 'pi'}
-                onPress={() => chooseBrain('pi')}
+                accessibilityLabel="Raspberry Pi, Llama 3.1 8B"
+                onPress={() => !changing && chooseBrain('pi')}
               />
             </View>
             {brainNote && (
@@ -234,23 +313,124 @@ export function SettingsScreen({ navigation, route }: Props) {
                 {brainNote}
               </Text>
             )}
-            {settings.whatsappBrain === 'phone' && (
-              <>
-                <Text style={[styles.report, { color: palette.text }]}>{describeLlm(brain.llm)}</Text>
-                <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
-                  {workerLine(brain.worker.state, brain.worker.answered, brain.worker.error)}
-                </Text>
-                {backgroundLine(brain.background.state, brain.background.reason) && (
-                  <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
-                    {backgroundLine(brain.background.state, brain.background.reason)}
+            {(() => {
+              const view = describeWhatsApp({
+                brain: settings.whatsappBrain,
+                configured,
+                server,
+                llmReady: brain.llm.status === 'ready',
+                llmMessage: describeLlm(brain.llm),
+                phoneStopped: settings.phoneStopped,
+                link: brain.worker.state,
+              });
+              const mark = view.tone === 'good' ? '✓' : view.tone === 'warn' ? '!' : '…';
+              return (
+                <View
+                  accessibilityLiveRegion="polite"
+                  style={[
+                    styles.status,
+                    {
+                      backgroundColor: view.tone === 'good' ? palette.accentSoft : palette.surfaceAlt,
+                      borderColor: view.tone === 'warn' ? palette.warning : palette.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.statusTitle, { color: palette.text }]}>
+                    {mark} {view.title}
                   </Text>
-                )}
-              </>
+                  <Text style={[styles.statusText, { color: palette.textMuted }]}>{view.text}</Text>
+                  {view.retry && (
+                    <View style={{ marginTop: 10 }}>
+                      <Button label="Try again" kind="secondary" onPress={() => setTick((t) => t + 1)} />
+                    </View>
+                  )}
+                </View>
+              );
+            })()}
+            {settings.whatsappBrain === 'phone' && backgroundLine(brain.background.state, brain.background.reason) && (
+              <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                {backgroundLine(brain.background.state, brain.background.reason)}
+              </Text>
             )}
             <Body muted style={{ marginTop: 10 }}>
-              The Pi always receives the WhatsApp message and checks it is safe. In Phone mode it hands the question to this
-              app, which answers with Llama 3.2 1B even while you are in WhatsApp. If the phone is off or the app was closed,
-              WhatsApp gets the checked answer instead.
+              Messages pass through Verde's switchboard, which checks safety and the recycling facts first. Nothing is stored there.
+            </Body>
+          </Card>
+        )}
+
+        {section === 'whatsapp' && (
+          <Card>
+            <Text style={[styles.title, { color: palette.text }]}>Continue on WhatsApp</Text>
+            <Text style={[styles.label, { color: palette.textMuted }]}>Verde's WhatsApp number</Text>
+            <TextInput
+              accessibilityLabel="Verde's WhatsApp number"
+              value={verdeNumber}
+              onChangeText={(t) => {
+                setVerdeNumber(t);
+                setNumberNote(null);
+              }}
+              onBlur={saveVerdeNumber}
+              placeholder="+44 7700 900123"
+              placeholderTextColor={palette.textMuted}
+              keyboardType="phone-pad"
+              autoCorrect={false}
+              style={inputStyle}
+            />
+            {numberNote && (
+              <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                {numberNote}
+              </Text>
+            )}
+            <Body muted style={{ marginTop: 10 }}>
+              "Continue on WhatsApp" on a scan result or in Ask Verde sends your photo and answer to the Pi, then opens
+              WhatsApp on this number with "My scan: CODE" ready to send. For now it works when WhatsApp answers with the
+              Raspberry Pi. The number is typed here and stays on this phone.
+            </Body>
+          </Card>
+        )}
+
+        {section === 'switchboard' && (
+          <Card>
+            <Text style={[styles.title, { color: palette.text }]}>Switchboard</Text>
+            <Text style={[styles.label, { color: palette.textMuted }]}>Address</Text>
+            <TextInput
+              accessibilityLabel="Switchboard address"
+              value={sbAddress}
+              onChangeText={setSbAddress}
+              onBlur={saveSwitchboard}
+              placeholder="verde-switchboard.….workers.dev"
+              placeholderTextColor={palette.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              style={inputStyle}
+            />
+            <Text style={[styles.label, { color: palette.textMuted }]}>Phone key</Text>
+            <View style={styles.tokenRow}>
+              <TextInput
+                accessibilityLabel="Switchboard phone key"
+                value={sbKey}
+                onChangeText={setSbKey}
+                onBlur={saveSwitchboard}
+                placeholder="the key you set for this phone"
+                placeholderTextColor={palette.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry={!showKey}
+                style={[...inputStyle, { flex: 1 }]}
+              />
+              <Chip label={showKey ? 'Hide' : 'Show'} onPress={() => setShowKey((v) => !v)} />
+            </View>
+            <View style={{ marginTop: 14 }}>
+              <Button label="Test connection" kind="secondary" loading={sbTesting} onPress={testSwitchboard} />
+            </View>
+            {sbNote && (
+              <Text accessibilityLiveRegion="polite" style={[styles.report, { color: palette.text }]}>
+                {sbNote}
+              </Text>
+            )}
+            <Body muted style={{ marginTop: 10 }}>
+              The switchboard is Verde's front door for WhatsApp. Typed on this phone only. It is never saved in the code.
             </Body>
           </Card>
         )}
@@ -313,4 +493,7 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
   tokenRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   report: { marginTop: 12, fontSize: 14, lineHeight: 22 },
+  status: { marginTop: 12, borderRadius: 14, borderWidth: 1, padding: 12 },
+  statusTitle: { fontSize: 15, fontWeight: '800' },
+  statusText: { marginTop: 4, fontSize: 13, lineHeight: 20 },
 });

@@ -1,14 +1,14 @@
-// The loop that answers WhatsApp questions for the Pi while "WhatsApp answers with: Phone" is on.
-// It asks the Pi for the next question, writes an answer with the on-phone model, sends it back,
+// The loop that answers WhatsApp questions while "WhatsApp answers with: Phone" is on.
+// It asks the switchboard's live line for the next question, writes an answer with the on-phone model, sends it back,
 // and asks again. No React in here, so it can be tested on its own.
 
 import { PiError } from '../api/http';
-import type { RelayJob } from '../api/relay';
+import type { Job } from '../logic/switchboardLink';
 
 export type WorkerState = 'stopped' | 'waiting' | 'answering' | 'offline' | 'auth_error';
 
 export interface WorkerDeps {
-  poll: (signal: AbortSignal) => Promise<RelayJob | null>;
+  poll: (signal: AbortSignal) => Promise<Job | null>;
   reply: (id: string, answer: string) => Promise<boolean>;
   answer: (question: string, fact: string) => Promise<string>;
   onState: (state: WorkerState, info: { answered: number; error?: string }) => void;
@@ -51,7 +51,7 @@ export function startWorker(deps: WorkerDeps): { stop: () => void; done: Promise
         } catch {
           text = ''; // the model failed on this one: send the checked fact instead of leaving WhatsApp waiting
         }
-        await deps.reply(job.id, text || job.fact); // false = the Pi had already given up; that's fine
+        await deps.reply(job.id, text || job.fact); // false = the switchboard had already given up; that's fine
         answered += 1;
         deps.onState('waiting', { answered });
       } catch (e) {
@@ -61,7 +61,7 @@ export function startWorker(deps: WorkerDeps): { stop: () => void; done: Promise
           deps.onState('auth_error', { answered, error: e.message });
           await sleep(10000, signal);
         } else {
-          deps.onState('offline', { answered, error: e instanceof Error ? e.message : 'Lost the Pi.' });
+          deps.onState('offline', { answered, error: e instanceof Error ? e.message : 'Lost the switchboard.' });
           await sleep(Math.min(2000 * 2 ** (fails - 1), 15000), signal);
         }
       }

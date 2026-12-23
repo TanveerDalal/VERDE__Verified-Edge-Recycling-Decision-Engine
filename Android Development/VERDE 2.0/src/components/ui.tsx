@@ -2,14 +2,20 @@
 // palette, so light and dark themes work everywhere without extra code.
 
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings } from '../state/settings';
 
 export function Screen({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const { palette } = useSettings();
   const insets = useSafeAreaInsets();
-  return <View style={[{ flex: 1, backgroundColor: palette.bg, paddingTop: insets.top }, style]}>{children}</View>;
+  // Android draws edge to edge, so it no longer pushes the screen up when the keyboard opens. The padding does that here,
+  // for every screen with a text box (Ask Verde, Account, Feedback...). It is 0 when the keyboard is closed.
+  return (
+    <KeyboardAvoidingView behavior="padding" style={[{ flex: 1, backgroundColor: palette.bg, paddingTop: insets.top }, style]}>
+      {children}
+    </KeyboardAvoidingView>
+  );
 }
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {

@@ -88,6 +88,7 @@ export function AccountScreen({ navigation }: Props) {
           />
           <GroupItem title="Ask Verde" subtitle={ASK_LINE[settings.engine]} onPress={() => open('ask')} />
           <GroupItem title="WhatsApp answers" subtitle={whatsappLine(settings)} onPress={() => open('whatsapp')} />
+          <GroupItem title="Switchboard" subtitle={settings.switchboardAddress ? 'Connected address saved' : 'Not set yet'} onPress={() => open('switchboard')} />
           <GroupItem title="Raspberry Pi" subtitle={settings.piAddress || 'Address not set yet'} onPress={() => open('pi')} />
         </Group>
 

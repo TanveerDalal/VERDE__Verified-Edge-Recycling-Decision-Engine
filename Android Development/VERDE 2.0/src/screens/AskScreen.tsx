@@ -5,8 +5,6 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -16,6 +14,8 @@ import {
 import { ask } from '../api/llama';
 import { BrandHeader } from '../components/BrandHeader';
 import { Chip, Screen } from '../components/ui';
+import { WhatsAppSheet } from '../components/WhatsAppSheet';
+import { buildChatPayload } from '../logic/handoff';
 import { describeLlm, usePhoneBrain } from '../phone/PhoneBrain';
 import { Engine, useSettings } from '../state/settings';
 import type { TabParams } from '../../App';
@@ -39,8 +39,6 @@ const ENGINE_SPOKEN: Record<Engine, string> = {
   builtin: 'built-in answers on this phone',
 };
 
-const QUICK = ['Batteries?', 'Glass jars?', 'Coffee cups?', 'Pizza box?'];
-
 type Props = BottomTabScreenProps<TabParams, 'Ask'>;
 
 export function AskScreen({ route, navigation }: Props) {
@@ -51,6 +49,7 @@ export function AskScreen({ route, navigation }: Props) {
   ]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
+  const [whatsappOpen, setWhatsappOpen] = useState(false);
   const listRef = useRef<FlatList<Msg>>(null);
   const counter = useRef(0);
 
@@ -111,7 +110,7 @@ export function AskScreen({ route, navigation }: Props) {
         />
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={{ flex: 1 }}>
         <FlatList
           ref={listRef}
           data={messages}
@@ -129,9 +128,7 @@ export function AskScreen({ route, navigation }: Props) {
         />
 
         <View style={styles.quickRow}>
-          {QUICK.map((q) => (
-            <Chip key={q} label={q} onPress={() => send(q)} />
-          ))}
+          <Chip label="WhatsApp chat" onPress={() => setWhatsappOpen(true)} />
         </View>
 
         <View style={[styles.inputRow, { borderTopColor: palette.border, backgroundColor: palette.bg }]}>
@@ -158,7 +155,16 @@ export function AskScreen({ route, navigation }: Props) {
             <Text style={{ color: palette.onAccent, fontSize: 20, fontWeight: '800' }}>↑</Text>
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </View>
+
+      <WhatsAppSheet
+        visible={whatsappOpen}
+        onClose={() => setWhatsappOpen(false)}
+        variant="chat"
+        payload={buildChatPayload(
+          messages.filter((m) => m.id !== 'welcome').map((m) => ({ from: m.from, text: m.text })),
+        )}
+      />
     </Screen>
   );
 }
