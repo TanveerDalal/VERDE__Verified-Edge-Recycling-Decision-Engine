@@ -8,6 +8,7 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import type { HandoffPayload } from '../logic/handoff';
+import { httpUrl } from '../logic/switchboard';
 import { PiError } from './http';
 import { RELAY_PORT } from './relay';
 
@@ -26,7 +27,7 @@ const stripFile = (uri: string) => uri.replace(/^file:\/\//, '');
  * Gets the scan photo ready: a Pi-camera photo is fetched from the Pi first, then every photo is shrunk to a JPEG.
  * Returns null if anything goes wrong, because the handoff still works without the picture.
  */
-async function preparePhoto(photoUri: string): Promise<{ path: string; temp: string[] } | null> {
+export async function preparePhoto(photoUri: string): Promise<{ path: string; temp: string[] } | null> {
   const temp: string[] = [];
   try {
     let localUri = photoUri;
@@ -116,6 +117,73 @@ export async function postHandoff(
     throw new PiError("Can't reach the Pi. Is it on, and are you on the same Wi-Fi?", 'offline');
   } finally {
     // the shrunk photo and any photo fetched from the Pi are only needed for this one upload
+    for (const t of photo?.temp ?? []) ReactNativeBlobUtil.fs.unlink(t).catch(() => {});
+  }
+}
+
+const SWITCHBOARD_OFFLINE = "Can't reach Verde's switchboard. Is this phone online?";
+
+/**
+ * Phone mode: hands the scan (photo and answer) or the Ask chat to Verde's switchboard instead of the Pi, and gets the
+ * same kind of one-time code back. The switchboard keeps it for 30 minutes at most and deletes it when the code is used.
+ * Throws a PiError with a message that is fine to show the person.
+ */
+export async function postSwitchboardHandoff(
+  host: string,
+  key: string,
+  payload: HandoffPayload,
+  photoUri?: string,
+): Promise<HandoffResult> {
+  if (!host || !key) throw new PiError('Set up the switchboard in Settings first.', 'not_set');
+
+  const photo = payload.kind === 'scan' && photoUri ? await preparePhoto(photoUri) : null;
+  let base64: string | null = null;
+  try {
+    if (photo) base64 = (await ReactNativeBlobUtil.fs.readFile(photo.path, 'base64')) || null;
+  } catch {
+    base64 = null; // the handoff still works without the picture
+  }
+
+  const send = async (withPhoto: boolean): Promise<Response> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+    try {
+      return await fetch(httpUrl(host, '/api/handoff'), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payload, ...(withPhoto && base64 ? { photo: base64 } : {}) }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  try {
+    let withPhoto = base64 !== null;
+    let res = await send(withPhoto);
+    if (withPhoto && (res.status === 400 || res.status === 413)) {
+      withPhoto = false; // the switchboard didn't like the picture: carry on without it
+      res = await send(false);
+    }
+    if (res.status === 401 || res.status === 403) throw new PiError("The switchboard didn't accept the key.", 'auth');
+    if (res.status === 400) {
+      let why = '';
+      try {
+        why = String(((await res.json()) as { error?: unknown }).error ?? '');
+      } catch {
+        // no reason given
+      }
+      throw new PiError(`The switchboard could not use that${why ? `: ${why}` : '.'}`, 'server');
+    }
+    if (!res.ok) throw new PiError(`The switchboard answered with an error (${res.status}).`, 'server');
+    const data = (await res.json()) as { code?: unknown; expires_in?: unknown };
+    if (typeof data.code !== 'string' || !data.code) throw new PiError('The switchboard did not send a code back.', 'server');
+    return { code: data.code, expiresIn: typeof data.expires_in === 'number' ? data.expires_in : 1800, photoSent: withPhoto };
+  } catch (e) {
+    if (e instanceof PiError) throw e;
+    throw new PiError(SWITCHBOARD_OFFLINE, 'offline');
+  } finally {
     for (const t of photo?.temp ?? []) ReactNativeBlobUtil.fs.unlink(t).catch(() => {});
   }
 }

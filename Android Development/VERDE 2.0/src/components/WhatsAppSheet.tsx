@@ -8,7 +8,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { postHandoff } from '../api/handoff';
+import { postHandoff, postSwitchboardHandoff } from '../api/handoff';
 import { PiError } from '../api/http';
 import {
   cleanWhatsAppNumber,
@@ -36,6 +36,8 @@ export function WhatsAppSheet({ visible, onClose, variant, payload, photoUri }: 
   const { settings, update, palette } = useSettings();
   const insets = useSafeAreaInsets();
   const number = settings.verdeWhatsApp;
+  // Phone mode keeps the handoff in Verde's switchboard (30 minutes at most); Pi mode keeps it on the Pi.
+  const onPhone = settings.whatsappBrain === 'phone';
   const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState('');
   const [typedError, setTypedError] = useState('');
@@ -50,7 +52,7 @@ export function WhatsAppSheet({ visible, onClose, variant, payload, photoUri }: 
     setTypedError('');
     setStatus({ kind: 'idle' });
     setOpenNote('');
-    if (number && payload && settings.whatsappBrain !== 'phone') void run(number);
+    if (number && payload) void run(number);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
@@ -85,7 +87,9 @@ export function WhatsAppSheet({ visible, onClose, variant, payload, photoUri }: 
     if (!payload) return;
     setStatus({ kind: 'sending' });
     try {
-      const res = await postHandoff(settings.piAddress, settings.llamaToken, payload, photoUri);
+      const res = onPhone
+        ? await postSwitchboardHandoff(settings.switchboardAddress, settings.switchboardKey, payload, photoUri)
+        : await postHandoff(settings.piAddress, settings.llamaToken, payload, photoUri);
       setStatus({ kind: 'sent', code: res.code, photoSent: res.photoSent });
       if (await openWhatsApp(num, res.code)) onClose();
     } catch (e) {
@@ -116,14 +120,6 @@ export function WhatsAppSheet({ visible, onClose, variant, payload, photoUri }: 
         {payload === null ? (
           <>
             <Body muted>Ask Verde something first, then you can carry the chat over to WhatsApp.</Body>
-            <Button kind="secondary" label="Close" onPress={onClose} />
-          </>
-        ) : settings.whatsappBrain === 'phone' ? (
-          <>
-            <Body muted>
-              Carrying a scan or chat over to WhatsApp does not work in phone mode yet. You can still ask Verde on WhatsApp in
-              words. To use this button, choose Raspberry Pi in Account → WhatsApp answers.
-            </Body>
             <Button kind="secondary" label="Close" onPress={onClose} />
           </>
         ) : needsNumber ? (
@@ -161,8 +157,8 @@ export function WhatsAppSheet({ visible, onClose, variant, payload, photoUri }: 
                 <ActivityIndicator color={palette.accent} />
                 <Text style={[styles.status, { color: palette.text, flex: 1 }]}>
                   {variant === 'scan'
-                    ? 'Sending your photo and answer to the Pi, then opening WhatsApp…'
-                    : 'Sending your chat to the Pi, then opening WhatsApp…'}
+                    ? `Sending your photo and answer to ${onPhone ? 'the switchboard' : 'the Pi'}, then opening WhatsApp…`
+                    : `Sending your chat to ${onPhone ? 'the switchboard' : 'the Pi'}, then opening WhatsApp…`}
                 </Text>
               </View>
             ) : (
@@ -210,7 +206,9 @@ export function WhatsAppSheet({ visible, onClose, variant, payload, photoUri }: 
                 )}
                 <Button label={status.kind === 'error' ? 'Try again' : 'Send and open WhatsApp'} onPress={() => run(number)} />
                 <Text style={[styles.small, { color: palette.textMuted }]}>
-                  This needs the Raspberry Pi to be reachable, on your home Wi-Fi or through Tailscale.
+                  {onPhone
+                    ? "This needs this phone to be online. It's kept in Verde's switchboard for 30 minutes at most, and deleted the moment the code is used."
+                    : 'This needs the Raspberry Pi to be reachable, on your home Wi-Fi or through Tailscale.'}
                 </Text>
               </>
             )}

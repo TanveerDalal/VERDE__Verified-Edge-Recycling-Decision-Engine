@@ -382,9 +382,10 @@ export function SettingsScreen({ navigation, route }: Props) {
               </Text>
             )}
             <Body muted style={{ marginTop: 10 }}>
-              "Continue on WhatsApp" on a scan result or in Ask Verde sends your photo and answer to the Pi, then opens
-              WhatsApp on this number with "My scan: CODE" ready to send. For now it works when WhatsApp answers with the
-              Raspberry Pi. The number is typed here and stays on this phone.
+              "Continue on WhatsApp" on a scan result or in Ask Verde sends your photo and answer to whichever side answers
+              WhatsApp (Verde's switchboard in phone mode, the Pi in Pi mode), then opens WhatsApp on this number with "My
+              scan: CODE" ready to send. The switchboard keeps it for 30 minutes at most and deletes it the moment the code
+              is used. The number is typed here and stays on this phone.
             </Body>
           </Card>
         )}
