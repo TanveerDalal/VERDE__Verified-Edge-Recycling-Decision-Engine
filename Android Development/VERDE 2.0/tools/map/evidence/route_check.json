@@ -1,0 +1,69 @@
+{
+  "router": "FOSSGIS OSRM foot (routing.openstreetmap.de)",
+  "pairs": [
+    {
+      "pair": 1,
+      "straight_m": 689,
+      "ours_m": 874,
+      "router_m": 877,
+      "difference_percent": -0.4,
+      "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=52.22013%2C0.09568%3B52.22198%2C0.08602"
+    },
+    {
+      "pair": 2,
+      "straight_m": 2837,
+      "ours_m": 3408,
+      "router_m": 3428,
+      "difference_percent": -0.6,
+      "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=52.21021%2C0.13405%3B52.22013%2C0.09568"
+    },
+    {
+      "pair": 3,
+      "straight_m": 2618,
+      "ours_m": 3148,
+      "router_m": 3191,
+      "difference_percent": -1.4,
+      "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=52.21062%2C0.11981%3B52.22330%2C0.08743"
+    },
+    {
+      "pair": 4,
+      "straight_m": 2323,
+      "ours_m": 2566,
+      "router_m": 2797,
+      "difference_percent": -8.3,
+      "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=52.19805%2C0.12257%3B52.21223%2C0.14760"
+    },
+    {
+      "pair": 5,
+      "straight_m": 513,
+      "ours_m": 939,
+      "router_m": 940,
+      "difference_percent": -0.2,
+      "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=52.19935%2C0.12637%3B52.20187%2C0.13267"
+    },
+    {
+      "pair": 6,
+      "straight_m": 653,
+      "ours_m": 892,
+      "router_m": 901,
+      "difference_percent": -1.0,
+      "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=52.20176%2C0.14681%3B52.20759%2C0.14570"
+    },
+    {
+      "pair": 7,
+      "straight_m": 847,
+      "ours_m": 1159,
+      "router_m": 1198,
+      "difference_percent": -3.2,
+      "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=52.20134%2C0.13021%3B52.20381%2C0.11846"
+    },
+    {
+      "pair": 8,
+      "straight_m": 1232,
+      "ours_m": 1752,
+      "router_m": 1756,
+      "difference_percent": -0.2,
+      "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=52.20169%2C0.14673%3B52.20045%2C0.12877"
+    }
+  ]
+}
