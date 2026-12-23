@@ -74,3 +74,42 @@ export async function fetchPhoto(env: GraphEnv, mediaId: string): Promise<PhotoR
     return { ok: false, why: 'download' };
   }
 }
+
+/** Sends a picture with a caption: uploads it to Meta first, then sends an image message. True if sent. */
+export async function sendImage(env: GraphEnv, to: string, base64: string, mime: string, caption: string): Promise<boolean> {
+  if (!env.WHATSAPP_ACCESS_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID) return false;
+  const version = env.GRAPH_VERSION || 'v23.0';
+  const auth = { authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` };
+  try {
+    const bin = atob(base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('type', mime);
+    form.append('file', new Blob([bytes], { type: mime }), mime === 'image/png' ? 'photo.png' : 'photo.jpg');
+    const up = await fetch(`https://graph.facebook.com/${version}/${env.WHATSAPP_PHONE_NUMBER_ID}/media`, {
+      method: 'POST',
+      headers: auth,
+      body: form,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!up.ok) {
+      console.log(`send image: upload HTTP ${up.status}`);
+      return false;
+    }
+    const id = ((await up.json()) as { id?: unknown }).id;
+    if (typeof id !== 'string' || !id) return false;
+    const res = await fetch(`https://graph.facebook.com/${version}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'image', image: { id, caption: caption.slice(0, 1000) } }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) console.log(`send image: Meta answered HTTP ${res.status}`);
+    return res.ok;
+  } catch {
+    console.log('send image: could not reach Meta');
+    return false;
+  }
+}

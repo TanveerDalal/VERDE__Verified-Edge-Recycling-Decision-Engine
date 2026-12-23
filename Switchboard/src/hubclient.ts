@@ -1,6 +1,7 @@
 // How the Worker talks to the hub Durable Object (one instance, always the same name).
 import type { Mode } from './core';
 import type { Hub } from './flow';
+import type { HandoffItem } from './handoff';
 
 export interface HubNamespace {
   idFromName(name: string): unknown;
@@ -10,6 +11,7 @@ export interface HubNamespace {
 export interface HubApi extends Hub {
   setMode(mode: Mode): Promise<void>;
   status(): Promise<{ mode: Mode; phoneConnected: boolean }>;
+  createHandoff(item: HandoffItem): Promise<{ code: string; expiresIn: number }>;
   connect(req: Request): Promise<Response>;
 }
 
@@ -29,6 +31,10 @@ export function hubClient(ns: HubNamespace): HubApi {
     seen: async (id) => (await post('/seen', { id })).seen === true,
     ask: async (job) => (await post('/ask', job)).result as 'sent' | 'not_connected',
     scan: async (job) => (await post('/scan', job)).result as 'sent' | 'not_connected',
+    createHandoff: async (item) => (await post('/handoff/create', item)) as { code: string; expiresIn: number },
+    claim: async (sender, code) => (await post('/handoff/claim', { sender, code })) as never,
+    getSession: async (sender) => ((await post('/session/get', { sender })).session ?? null) as { topic: string; fact: string } | null,
+    setSession: async (sender, topic, fact) => void (await post('/session/set', { sender, topic, fact })),
     connect: (req) => stub().fetch(new Request('https://hub/ws', req)),
   };
 }

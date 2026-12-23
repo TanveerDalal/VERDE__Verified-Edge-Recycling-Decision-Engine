@@ -36,14 +36,14 @@ export function cleanScanResult(raw: unknown): PhoneScanResult | null {
   };
 }
 
-export function scanReply(r: PhoneScanResult): string {
+export function scanReply(r: PhoneScanResult, footer: string = SCAN_FOOTER): string {
   const pct = r.confidence === null ? null : `${Math.round(r.confidence * 100)}%`;
   if (r.uncertain) {
     return (
       "I'm not very sure what this is" +
       (pct ? ` (my best guess is ${r.label}, ${pct})` : '') +
       '.\n\nTry again with the item filling the photo, in good light. Or tell me what it is and I\'ll tell you the bin.' +
-      `\n\n${SCAN_FOOTER}`
+      `\n\n${footer}`
     );
   }
   const lines = [`\u267B\uFE0F ${r.label}${pct ? ` (${pct} sure)` : ''}`];
@@ -51,6 +51,6 @@ export function scanReply(r: PhoneScanResult): string {
   if (r.steps.length) lines.push('', 'What to do:', ...r.steps.map((s, i) => `${i + 1}. ${s}`));
   if (r.warnings.length) lines.push('', 'Watch out:', ...r.warnings.map((w) => `\u2022 ${w}`));
   if (r.why) lines.push('', r.why);
-  lines.push('', 'Send another photo, or ask me where something goes.', '', SCAN_FOOTER);
+  lines.push('', 'Ask me a question about it, or send another photo.', '', footer);
   return lines.join('\n');
 }

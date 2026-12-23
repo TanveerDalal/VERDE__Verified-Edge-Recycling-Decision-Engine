@@ -16,12 +16,19 @@ straight to the phone over the live line, and the scan model on the phone works 
 same layout as the Pi's and ends it with "Scanned by the VERDE scan model, running on your phone". If the phone is not connected,
 is too slow (60 seconds) or its scan model is not ready, the person is told that; the photo is never sent to the Pi.
 
-Not in phone mode yet: "Continue on WhatsApp" (the person gets a clear message). It comes in the next stage.
+Continue on WhatsApp in phone mode: the app sends the scan (photo and answer) or the Ask chat to `POST /api/handoff` and gets a
+six-character one-time code back. The person sends "My scan: CODE" on WhatsApp, the Worker replies with the photo and the answer
+(or picks up the chat), and the handoff is deleted at that moment. A code that is never used is deleted after 30 minutes, by an
+alarm, whether or not anyone asks. At most 10 wait at once, and five wrong codes from one number pause that number for 10 minutes.
+Verde also remembers what the chat is about (the item and its checked fact, never the messages) for two quiet hours, so a
+follow-up like "what about the lid?" makes sense.
 
 ## What it never does
-- Never stores messages, phone numbers or photos. A photo only passes through while it is handed to the phone. The only things kept are
-  the mode, the last 200 message ids (so Meta's retries are not answered twice) and up to 20 questions or photos that are waiting
-  for the phone (just who to answer, never the picture; deleted when answered or timed out).
+- Never stores message text or phone numbers. A photo sent on WhatsApp only passes through while it is handed to the phone. The only things kept are
+  the mode, the last 200 message ids (so Meta's retries are not answered twice), up to 20 questions or photos that are waiting
+  for the phone (just who to answer, never the picture; deleted when answered or timed out), and, for "Continue on WhatsApp",
+  up to 10 scans or chats the app handed over. Those can include a photo the person chose to send. They are held for 30 minutes at
+  most and deleted the moment the code is used. The chat topic (item and checked fact, no messages) is kept for two quiet hours.
 - Never accepts an unsigned or wrongly signed call from Meta, or an app call without the device key.
 - Never keeps secrets in this repo. They are set with `npx wrangler secret put NAME` and live only in Cloudflare.
 - The log only has lines like `forward to pi: HTTP 200`. Never message text or numbers.
@@ -40,7 +47,7 @@ Not in phone mode yet: "Continue on WhatsApp" (the person gets a clear message).
 ## Routes
 - `GET /health` returns `{"status":"ok"}`
 - `GET /webhook` is Meta's one-time address check; `POST /webhook` is Meta's message calls
-- `GET /api/status`, `PUT /api/mode`, `GET /api/ws` (WebSocket) are for the VERDE app, all with `Authorization: Bearer <DEVICE_TOKEN>`
+- `GET /api/status`, `PUT /api/mode`, `POST /api/handoff`, `GET /api/ws` (WebSocket) are for the VERDE app, all with `Authorization: Bearer <DEVICE_TOKEN>`
 
 ## How it is built
 - `router.ts` the front door. `meta.ts` signature and verify check. `flow.ts` phone mode, step by step.

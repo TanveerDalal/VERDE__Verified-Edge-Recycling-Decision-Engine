@@ -124,6 +124,17 @@ export function factFor(question: string): string | null {
   return null;
 }
 
+/** What this question is about: the item or material (name) and its checked fact, or null. Used to remember the chat topic. */
+export function topicAndFact(question: string): { topic: string; fact: string } | null {
+  const item = findItem(question);
+  if (item) return { topic: item.name, fact: describeItem(item) };
+  const w = words(question);
+  for (const [key, keys] of CLASS_KEYWORDS) {
+    for (const k of keys) if (w.has(k)) return { topic: CLASSES[key]![0], fact: describeClass(key) };
+  }
+  return null;
+}
+
 export function builtInAnswer(question: string): string {
   const fact = factFor(question);
   if (fact) return fact;

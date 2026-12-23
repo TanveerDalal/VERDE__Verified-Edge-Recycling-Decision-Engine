@@ -31,7 +31,7 @@ test('a sure scan has the same layout as the Pi\'s, ending with the phone footer
       '',
       'Batteries and electronics contain hazardous and valuable materials that need specialist recycling.',
       '',
-      'Send another photo, or ask me where something goes.',
+      'Ask me a question about it, or send another photo.',
       '',
       SCAN_FOOTER,
     ].join('\n'),

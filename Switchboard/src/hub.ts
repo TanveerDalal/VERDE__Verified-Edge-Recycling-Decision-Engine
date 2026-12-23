@@ -15,6 +15,7 @@ interface State {
   storage: {
     get<T>(key: string): Promise<T | undefined>;
     put(key: string, value: unknown): Promise<void>;
+    delete(key: string): Promise<unknown>;
     setAlarm(at: number): Promise<void>;
   };
   acceptWebSocket(ws: Sock): void;
@@ -78,6 +79,19 @@ export class PhoneHub {
         return json({ result: await this.core.ask((await req.json()) as { sender: string; question: string; fact: string }) });
       case '/scan':
         return json({ result: await this.core.scan((await req.json()) as { sender: string; mime: string; image: string }) });
+      case '/handoff/create':
+        return json(await this.core.createHandoff((await req.json()) as never));
+      case '/handoff/claim': {
+        const { sender, code } = (await req.json()) as { sender: string; code: string };
+        return json(await this.core.claimHandoff(sender, code));
+      }
+      case '/session/get':
+        return json({ session: await this.core.getSession(((await req.json()) as { sender: string }).sender) });
+      case '/session/set': {
+        const { sender, topic, fact } = (await req.json()) as { sender: string; topic: string; fact: string };
+        await this.core.setSession(sender, topic, fact);
+        return json({ ok: true });
+      }
       default:
         return json({ error: 'not found' }, 404);
     }
@@ -87,7 +101,7 @@ export class PhoneHub {
     ws.serializeAttachment({ seen: Date.now() });
     if (typeof message !== 'string') return;
     if (message === 'ping') return void ws.send('pong');
-    if (message.length > 20_000) return;
+    if (message.length > 20_000) return; // a phone's answer or scan result is a few KB
     await this.core.onPhoneMessage(message);
   }
 

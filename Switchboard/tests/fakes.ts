@@ -1,4 +1,5 @@
-import type { Mode } from '../src/core';
+import type { Claim, Mode } from '../src/core';
+import type { HandoffItem } from '../src/handoff';
 import type { HubApi } from '../src/hubclient';
 import type { Env } from '../src/router';
 
@@ -18,6 +19,10 @@ export interface FakeHub extends HubApi {
   down: boolean;
   asked: { sender: string; question: string; fact: string }[];
   scanned: { sender: string; mime: string; image: string }[];
+  claims: Claim[]; // what the next claims will answer, first in first out
+  claimed: { sender: string; code: string }[];
+  sessions: Record<string, { topic: string; fact: string }>;
+  created: HandoffItem[];
   seenIds: Set<string>;
   connects: number;
 }
@@ -29,6 +34,10 @@ export function fakeHub(mode: Mode = 'pi'): FakeHub {
     down: false,
     asked: [],
     scanned: [],
+    claims: [],
+    claimed: [],
+    sessions: {},
+    created: [],
     seenIds: new Set(),
     connects: 0,
     async getMode() {
@@ -53,6 +62,20 @@ export function fakeHub(mode: Mode = 'pi'): FakeHub {
     async scan(job) {
       h.scanned.push(job);
       return h.connected ? 'sent' : 'not_connected';
+    },
+    async claim(sender, code) {
+      h.claimed.push({ sender, code });
+      return h.claims.shift() ?? { status: 'bad' };
+    },
+    async getSession(sender) {
+      return h.sessions[sender] ?? null;
+    },
+    async setSession(sender, topic, fact) {
+      h.sessions[sender] = { topic, fact };
+    },
+    async createHandoff(item) {
+      h.created.push(item);
+      return { code: 'ABC234', expiresIn: 1800 };
     },
     async connect() {
       h.connects += 1;

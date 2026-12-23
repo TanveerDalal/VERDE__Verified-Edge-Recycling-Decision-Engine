@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, test } from 'node:test';
 import { SAFETY_REPLY, ANSWER_UNKNOWN } from '../src/facts';
-import { HANDOFF_PHONE_MODE_REPLY, PHOTO_DOWNLOAD_REPLY, PHOTO_FORMAT_REPLY, PHOTO_TOO_BIG_REPLY } from '../src/replies';
+import { BAD_CODE_REPLY, HANDOFF_SCAN_FOOTER, PHOTO_DOWNLOAD_REPLY, PHOTO_FORMAT_REPLY, PHOTO_TOO_BIG_REPLY, TOO_MANY_CODES_REPLY } from '../src/replies';
+import type { Claim } from '../src/core';
 import { type Ctx, handle } from '../src/router';
 import { ENV, type FakeHub, fakeHub } from './fakes';
 
@@ -61,7 +62,7 @@ beforeEach(() => {
     });
     if (/^https:\/\/graph\.facebook\.com\/v23\.0\/\d+$/.test(u)) return media.info;
     if (u === 'https://lookaside.test/photo') return media.file;
-    return new Response(u.endsWith('/health') ? '{"status":"ok"}' : '{}', { status: 200 });
+    return new Response(u.endsWith('/health') ? '{"status":"ok"}' : u.endsWith('/media') ? '{"id":"media1"}' : '{}', { status: 200 });
   }) as typeof fetch;
   console.log = (...a: unknown[]) => void logged.push(a.join(' '));
 });
@@ -81,7 +82,7 @@ const deliver = async (body: string, env = ENV) => {
   return res;
 };
 const graphSends = () =>
-  fetched.filter((f) => f.url.startsWith('https://graph.facebook.com/') && f.body).map((f) => f.body as { to: string; text: { body: string } });
+  fetched.filter((f) => f.url.startsWith('https://graph.facebook.com/') && (f.body as { type?: string } | undefined)?.type === 'text').map((f) => f.body as { to: string; text: { body: string } });
 const toPi = () => fetched.filter((f) => f.url === ENV.PI_WEBHOOK_URL);
 const api = (path: string, init: RequestInit = {}, key: string | null = ENV.DEVICE_TOKEN) =>
   handle(new Request(`https://sb.example.test${path}`, { ...init, headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), ...(init.headers as object) } }), ENV, ctx, hub);
@@ -116,9 +117,89 @@ test('phone mode: greetings and unknown questions are answered here even with th
   assert.equal(hub.asked.length, 0);
 });
 
-test('phone mode: a scan code gets an honest "not in phone mode yet" and does not go to the Pi', async () => {
-  await deliver(call('m5', '447700900001', 'text', 'My scan: Z8T24G'));
-  assert.deepEqual(graphSends().map((s) => s.text.body), [HANDOFF_PHONE_MODE_REPLY]);
+const RESULT = { label: 'Glass', confidence: 0.9, uncertain: false, bin: 'Glass recycling', steps: ['Rinse it', 'Take the lid off'], warnings: ['Wrap broken glass'], why: 'Glass recycles forever.' };
+const scanClaim = (photo = true): Claim => ({
+  status: 'ok',
+  payload: { kind: 'scan', result: RESULT },
+  ...(photo ? { photo: { base64: '/9j/4AAQ', mime: 'image/jpeg' as const } } : {}),
+});
+const sentBodies = () => graphSends().map((s) => s.text.body);
+const images = () => fetched.filter((f) => f.url.endsWith('/media') || (f.body && (f.body as { type?: string }).type === 'image'));
+
+test('phone mode: "My scan: CODE" claims the handoff from the hub, never the Pi, and a typo\'d code is just text', async () => {
+  hub.claims.push({ status: 'bad' });
+  await deliver(call('c1', '447700900001', 'text', 'My scan: z8t24g'));
+  assert.deepEqual(hub.claimed, [{ sender: '447700900001', code: 'Z8T24G' }]);
+  assert.deepEqual(sentBodies(), [BAD_CODE_REPLY]);
+  assert.equal(toPi().length, 0);
+  await deliver(call('c2', '447700900001', 'text', 'My scan: 0OIL1')); // not made of code characters: ordinary text
+  assert.equal(hub.claimed.length, 1);
+});
+
+test('phone mode: too many wrong codes gets a pause message', async () => {
+  hub.claims.push({ status: 'blocked' });
+  await deliver(call('c3', '447700900001', 'text', 'My scan: Z8T24G'));
+  assert.deepEqual(sentBodies(), [TOO_MANY_CODES_REPLY]);
+});
+
+test('phone mode: a scan handoff sends the photo with the headline, then the steps, and starts the chat topic', async () => {
+  hub.claims.push(scanClaim());
+  await deliver(call('c4', '447700900001', 'text', 'My scan: Z8T24G'));
+  const caption = (fetched.find((f) => (f.body as { type?: string })?.type === 'image')!.body as { image: { caption: string } }).image.caption;
+  assert.ok(caption.startsWith('\u267B\uFE0F Glass (90% sure)\nPut it in: Glass recycling'));
+  assert.ok(!caption.includes('What to do'));
+  const rest = sentBodies().filter((b) => b.includes('What to do'));
+  assert.equal(rest.length, 1);
+  assert.ok(rest[0]!.endsWith(HANDOFF_SCAN_FOOTER));
+  assert.equal(hub.sessions['447700900001']!.topic, 'Glass');
+});
+
+test('phone mode: if Meta refuses the picture, the words still go out in one message', async () => {
+  hub.claims.push(scanClaim());
+  const before = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) =>
+    String(url).endsWith('/media') ? new Response('no', { status: 400 }) : before(url, init)) as typeof fetch;
+  await deliver(call('c5', '447700900001', 'text', 'My scan: Z8T24G'));
+  const bodies = sentBodies();
+  assert.equal(bodies.length, 1);
+  assert.ok(bodies[0]!.startsWith('\u267B\uFE0F Glass') && bodies[0]!.includes('What to do') && bodies[0]!.endsWith(HANDOFF_SCAN_FOOTER));
+});
+
+test('phone mode: a scan handoff with no photo is sent as one text message', async () => {
+  hub.claims.push(scanClaim(false));
+  await deliver(call('c6', '447700900001', 'text', 'My scan: Z8T24G'));
+  assert.equal(sentBodies().length, 1);
+  assert.equal(images().length, 0);
+});
+
+test('phone mode: a chat handoff picks up the chat and remembers the last item asked about', async () => {
+  hub.claims.push({
+    status: 'ok',
+    payload: { kind: 'chat', messages: [{ from: 'user', text: 'Where do batteries go?' }, { from: 'verde', text: 'To a shop.' }] },
+  });
+  await deliver(call('c7', '447700900001', 'text', 'My scan: Z8T24G'));
+  assert.deepEqual(sentBodies(), ['Picked up your chat from the VERDE app.\n\nMy last answer was:\nTo a shop.\n\nWhat would you like to ask next?']);
+  assert.ok(hub.sessions['447700900001']);
+});
+
+test('phone mode: a follow-up with no item of its own uses the chat topic, and moving on changes the topic', async () => {
+  hub.sessions['447700900001'] = { topic: 'Glass', fact: 'Glass \u2192 Glass recycling. Rinse it.' };
+  await deliver(call('f1', '447700900001', 'text', 'tell me more please'));
+  assert.equal(hub.asked.length, 1);
+  assert.equal(hub.asked[0]!.fact, 'Glass \u2192 Glass recycling. Rinse it.');
+  assert.ok(hub.asked[0]!.question.includes('(We are talking about: Glass.)'));
+  await deliver(call('f2', '447700900001', 'text', 'Where do batteries go?'));
+  assert.equal(hub.sessions['447700900001']!.topic !== 'Glass', true);
+});
+
+test('phone mode: a greeting is not a follow-up, and with no topic an unknown question gets the built-in answer', async () => {
+  hub.sessions['447700900001'] = { topic: 'Glass', fact: 'Glass fact' };
+  await deliver(call('f3', '447700900001', 'text', 'hello'));
+  assert.equal(hub.asked.length, 0);
+  assert.equal(sentBodies().length, 1);
+  hub.sessions = {};
+  await deliver(call('f4', '447700900001', 'text', 'tell me more please'));
+  assert.equal(hub.asked.length, 0);
 });
 
 test('phone mode: a photo is fetched with the Worker\'s own token and handed to the phone, nothing is sent yet', async () => {
@@ -229,4 +310,40 @@ test('api: the phone connection needs the key and a websocket upgrade', async ()
 test('missing device key setting refuses everything on /api', async () => {
   const res = await handle(new Request('https://sb.example.test/api/status', { headers: { authorization: 'Bearer ' } }), { ...ENV, DEVICE_TOKEN: '' }, ctx, hub);
   assert.equal(res.status, 403);
+});
+
+const post = (body: unknown, key: string | null = ENV.DEVICE_TOKEN) =>
+  api('/api/handoff', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }, key);
+
+test('the app hands over a scan: it needs the device key, is checked, and gets a code back', async () => {
+  const item = { payload: { kind: 'scan', result: { label: 'Glass', steps: ['Rinse it'] } }, photo: '/9j/4AAQSkZJRgABAQ' };
+  assert.equal((await post(item, null)).status, 403);
+  assert.equal((await post(item, 'wrong-key')).status, 403);
+  assert.equal(hub.created.length, 0);
+  const res = await post(item);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { code: 'ABC234', expires_in: 1800 });
+  assert.equal(hub.created.length, 1);
+  assert.equal(hub.created[0]!.photo?.mime, 'image/jpeg');
+});
+
+test('the app hands over a chat', async () => {
+  const res = await post({ payload: { kind: 'chat', messages: [{ from: 'user', text: 'Where do batteries go?' }] } });
+  assert.equal(res.status, 200);
+  assert.equal(hub.created[0]!.payload.kind, 'chat');
+});
+
+test('rubbish, bad photos and huge bodies are refused with a short reason', async () => {
+  assert.equal((await post('not json')).status, 400);
+  const bad = await post({ payload: { kind: 'scan', result: { label: 'Glass' } }, photo: 'AAAAAAAAAAAAAAAAAAAA' });
+  assert.equal(bad.status, 400);
+  assert.deepEqual(await bad.json(), { error: 'the photo must be a JPEG or PNG' });
+  const big = await post(JSON.stringify({ payload: { kind: 'scan', result: { label: 'Glass' } }, photo: 'A'.repeat(1_500_000) }));
+  assert.equal(big.status, 413);
+  assert.equal(hub.created.length, 0);
+});
+
+test('handoffs work in either mode (the app decides where WhatsApp answers come from)', async () => {
+  hub.mode = 'pi';
+  assert.equal((await post({ payload: { kind: 'chat', messages: [{ from: 'user', text: 'hi' }] } })).status, 200);
 });

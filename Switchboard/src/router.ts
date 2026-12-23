@@ -7,7 +7,8 @@
 // Nothing about a message (text, sender, photo) is ever written to the log, only status codes.
 
 import { challengeReply, safeEqual, signatureOk } from './meta';
-import { fetchPhoto, sendText } from './graph';
+import { fetchPhoto, sendImage, sendText } from './graph';
+import { MAX_PHOTO_BASE64, validateHandoff } from './handoff';
 import { type Hub, parseAllowed, phoneFlow } from './flow';
 import { type HubApi, type HubNamespace, hubClient } from './hubclient';
 import { parseIncoming } from './parse';
@@ -112,6 +113,7 @@ async function webhook(req: Request, env: Env, ctx: Ctx, hub: HubApi): Promise<R
         hub,
         send: (to, text) => sendText(env, to, text),
         fetchPhoto: (id) => fetchPhoto(env, id),
+        sendImage: (to, b64, mime, caption) => sendImage(env, to, b64, mime, caption),
         allowed: parseAllowed(env.WHATSAPP_ALLOWED_NUMBERS),
       }).catch(() =>
         console.log('phone flow failed'),
@@ -137,6 +139,22 @@ async function api(req: Request, env: Env, hub: HubApi, path: string): Promise<R
   if (path === '/api/ws' && req.method === 'GET') {
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return json({ error: 'expected websocket' }, 426);
     return hub.connect(req);
+  }
+  if (path === '/api/handoff' && req.method === 'POST') {
+    const declared = Number(req.headers.get('content-length') ?? '0');
+    if (declared > MAX_PHOTO_BASE64 + 20_000) return json({ error: 'too large' }, 413);
+    const text = await req.text();
+    if (text.length > MAX_PHOTO_BASE64 + 20_000) return json({ error: 'too large' }, 413);
+    let body: { payload?: unknown; photo?: unknown };
+    try {
+      body = JSON.parse(text) as typeof body;
+    } catch {
+      return json({ error: 'body must be JSON' }, 400);
+    }
+    const item = validateHandoff(body?.payload, body?.photo);
+    if ('error' in item) return json({ error: item.error }, 400);
+    const made = await hub.createHandoff(item);
+    return json({ code: made.code, expires_in: made.expiresIn });
   }
   return json({ error: 'not found' }, 404);
 }

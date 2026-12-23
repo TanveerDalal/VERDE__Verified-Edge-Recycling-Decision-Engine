@@ -18,13 +18,18 @@ export const PHOTO_FORMAT_REPLY = 'I can only read normal photos. Please send it
 export const PHOTO_TOO_BIG_REPLY = 'That photo is too big for me. Please send a smaller one.';
 export const PHOTO_DOWNLOAD_REPLY = "I couldn't download that photo from WhatsApp. Please send it again.";
 
-export const HANDOFF_PHONE_MODE_REPLY =
-  "Continuing from the app isn't ready in phone mode yet. Ask me your question here, or switch to Pi mode in the VERDE app.";
+export const BAD_CODE_REPLY =
+  "That scan code didn't work. It may have been used already, or it ran out (they last 30 minutes). Please press the WhatsApp button in the VERDE app again.";
+export const TOO_MANY_CODES_REPLY = 'Too many tries. Please wait a few minutes, then press the WhatsApp button in the VERDE app again.';
+export const HANDOFF_SCAN_FOOTER = '\u{1F4F1} Scanned in the VERDE app on your phone, delivered by the switchboard';
+
+/** The message that picks up a chat from the app, like the Pi's. */
+export const chatPickedUp = (lastAnswer: string | null): string =>
+  'Picked up your chat from the VERDE app.' +
+  (lastAnswer ? `\n\nMy last answer was:\n${lastAnswer.slice(0, 600)}` : '') +
+  '\n\nWhat would you like to ask next?';
 
 export const OTHER_TYPE_REPLY =
   'I can read text and photos. Send me a photo of an item, or ask where something goes.';
 
 export const FAILED_REPLY = 'Sorry, something went wrong on my side. Please try again.';
-
-/** "My scan: CODE" from the app's Continue on WhatsApp button (same shape as Pi/handoff.py). */
-export const looksLikeScanCode = (text: string): boolean => /^\s*my\s+scan\s*[:\-]?\s*[a-z0-9]{4,10}\s*[.!]?\s*$/i.test(text);
