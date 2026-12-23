@@ -101,11 +101,11 @@ export default function App() {
     <SafeAreaProvider>
       <SettingsProvider>
         <HistoryProvider>
-          <PhoneBrainProvider>
-            <LocalScanProvider>
+          <LocalScanProvider>
+            <PhoneBrainProvider>
               <Shell />
-            </LocalScanProvider>
-          </PhoneBrainProvider>
+            </PhoneBrainProvider>
+          </LocalScanProvider>
         </HistoryProvider>
       </SettingsProvider>
     </SafeAreaProvider>

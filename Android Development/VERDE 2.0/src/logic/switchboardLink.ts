@@ -21,6 +21,25 @@ export interface Job {
   fact: string;
 }
 
+/** A photo someone sent on WhatsApp, for the scan model on this phone. `image` is the JPEG as base64. */
+export interface ScanJob {
+  id: string;
+  image: string;
+}
+
+/** What the phone found, trimmed to the parts the WhatsApp reply needs. */
+export interface ScanReport {
+  label: string;
+  confidence: number | null;
+  uncertain: boolean;
+  bin: string;
+  steps: string[];
+  warnings: string[];
+  why_it_matters: string;
+}
+
+export const isScanJob = (job: Job | ScanJob): job is ScanJob => 'image' in job;
+
 export interface LinkDeps {
   /** Throws a PiError('auth') for a refused key and a PiError('offline') if the switchboard can't be reached. */
   check: () => Promise<void>;
@@ -50,7 +69,7 @@ export function createSwitchboardLink(d: LinkDeps) {
   let isOpen = false;
   let pinger: unknown = null;
   let lastPong = 0;
-  const queue: Job[] = [];
+  const queue: (Job | ScanJob)[] = [];
   let wake: (() => void) | null = null;
   let closedForGood = false;
 
@@ -84,9 +103,12 @@ export function createSwitchboardLink(d: LinkDeps) {
       return;
     }
     try {
-      const m = JSON.parse(data) as Partial<Job> & { type?: unknown };
+      const m = JSON.parse(data) as Partial<Job> & { type?: unknown; image?: unknown };
       if (m.type === 'ask' && typeof m.id === 'string' && typeof m.question === 'string' && typeof m.fact === 'string') {
         queue.push({ id: m.id, question: m.question, fact: m.fact });
+        poke();
+      } else if (m.type === 'scan' && typeof m.id === 'string' && typeof (m as { image?: unknown }).image === 'string') {
+        queue.push({ id: m.id, image: (m as { image: string }).image });
         poke();
       }
     } catch {
@@ -131,7 +153,7 @@ export function createSwitchboardLink(d: LinkDeps) {
 
   return {
     /** The next question, or null after a quiet 25 seconds. Throws a PiError if the line is down. */
-    async poll(signal?: AbortSignal): Promise<Job | null> {
+    async poll(signal?: AbortSignal): Promise<Job | ScanJob | null> {
       await ensureOpen();
       if (queue.length === 0) {
         await new Promise<void>((resolve) => {
@@ -152,14 +174,11 @@ export function createSwitchboardLink(d: LinkDeps) {
     },
     /** Send the phone's answer up the line. */
     async reply(id: string, text: string): Promise<boolean> {
-      if (!socket || !isOpen) throw new PiError(OFFLINE, 'offline');
-      try {
-        socket.send(JSON.stringify({ type: 'answer', id, text }));
-      } catch {
-        drop();
-        throw new PiError(OFFLINE, 'offline');
-      }
-      return true;
+      return send({ type: 'answer', id, text });
+    },
+    /** Send what the phone found in a photo, or null if it couldn't scan it. */
+    async replyScan(id: string, report: ScanReport | null): Promise<boolean> {
+      return send(report ? { type: 'scanned', id, result: report } : { type: 'scan_failed', id });
     },
     close() {
       closedForGood = true;
@@ -167,4 +186,15 @@ export function createSwitchboardLink(d: LinkDeps) {
       drop();
     },
   };
+
+  async function send(message: object): Promise<boolean> {
+    if (!socket || !isOpen) throw new PiError(OFFLINE, 'offline');
+    try {
+      socket.send(JSON.stringify(message));
+    } catch {
+      drop();
+      throw new PiError(OFFLINE, 'offline');
+    }
+    return true;
+  }
 }

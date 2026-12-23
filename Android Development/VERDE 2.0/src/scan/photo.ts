@@ -6,6 +6,7 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { decode } from 'jpeg-js';
 import type { cv } from 'react-native-executorch';
+import { base64ToBytes } from '../logic/base64';
 
 type ImageBuffer = cv.ImageBuffer;
 
@@ -20,13 +21,6 @@ export interface PickedPhoto {
 }
 
 const DECODE_WIDTH = 1024;
-
-function base64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
 
 /** Applies an EXIF orientation (2 to 8) to RGBA pixels. Orientation 1 returns the input untouched. */
 export function applyOrientation(

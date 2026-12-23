@@ -1,16 +1,19 @@
 // The loop that answers WhatsApp questions while "WhatsApp answers with: Phone" is on.
-// It asks the switchboard's live line for the next question, writes an answer with the on-phone model, sends it back,
-// and asks again. No React in here, so it can be tested on its own.
+// It asks the switchboard's live line for the next question (or photo), writes an answer or scans it with the on-phone
+// models, sends it back, and asks again. No React in here, so it can be tested on its own.
 
 import { PiError } from '../api/http';
-import type { Job } from '../logic/switchboardLink';
+import { isScanJob, type Job, type ScanJob, type ScanReport } from '../logic/switchboardLink';
 
 export type WorkerState = 'stopped' | 'waiting' | 'answering' | 'offline' | 'auth_error';
 
 export interface WorkerDeps {
-  poll: (signal: AbortSignal) => Promise<Job | null>;
+  poll: (signal: AbortSignal) => Promise<Job | ScanJob | null>;
   reply: (id: string, answer: string) => Promise<boolean>;
   answer: (question: string, fact: string) => Promise<string>;
+  /** Scan a WhatsApp photo (base64 JPEG) with the model on this phone. Throws if it can't. */
+  scan: (image: string) => Promise<ScanReport>;
+  replyScan: (id: string, report: ScanReport | null) => Promise<boolean>;
   onState: (state: WorkerState, info: { answered: number; error?: string }) => void;
   /** Resolves after ms, or straight away if stopped. Replaceable so tests don't wait. */
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -45,6 +48,18 @@ export function startWorker(deps: WorkerDeps): { stop: () => void; done: Promise
           continue;
         }
         deps.onState('answering', { answered });
+        if (isScanJob(job)) {
+          let report: ScanReport | null;
+          try {
+            report = await deps.scan(job.image);
+          } catch {
+            report = null; // say so on WhatsApp: a wrong guess would be worse than "couldn't scan it"
+          }
+          await deps.replyScan(job.id, report);
+          answered += 1;
+          deps.onState('waiting', { answered });
+          continue;
+        }
         let text: string;
         try {
           text = (await deps.answer(job.question, job.fact)).trim();

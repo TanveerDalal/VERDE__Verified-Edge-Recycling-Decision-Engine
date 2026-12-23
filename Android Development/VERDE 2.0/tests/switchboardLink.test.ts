@@ -164,3 +164,47 @@ test('messages that are not questions are ignored', async () => {
   t.fireTimeout(POLL_WAIT_MS);
   assert.equal(await p, null);
 });
+
+// ---- photos ----
+const photoMsg = (id: string) => JSON.stringify({ type: 'scan', id, mime: 'image/jpeg', image: '/9j/4AAQ' });
+
+test('a photo sent down the line comes out of poll as a scan job, and the result goes back up', async () => {
+  const t = setup();
+  const p = t.link.poll();
+  await tick();
+  t.sockets[0]!.receive(photoMsg('s1'));
+  const job = await p;
+  assert.deepEqual(job, { id: 's1', image: '/9j/4AAQ' });
+  const report = { label: 'Glass', confidence: 0.9, uncertain: false, bin: 'Glass recycling', steps: ['Rinse it'], warnings: [], why_it_matters: 'Glass is endlessly recyclable.' };
+  assert.equal(await t.link.replyScan('s1', report), true);
+  assert.deepEqual(JSON.parse(t.sockets[0]!.sent[0]!), { type: 'scanned', id: 's1', result: report });
+});
+
+test('when the phone could not scan, it says so (null report)', async () => {
+  const t = setup();
+  const p = t.link.poll();
+  await tick();
+  t.sockets[0]!.receive(photoMsg('s2'));
+  await p;
+  await t.link.replyScan('s2', null);
+  assert.deepEqual(JSON.parse(t.sockets[0]!.sent[0]!), { type: 'scan_failed', id: 's2' });
+});
+
+test('a scan message without a picture or an id is ignored', async () => {
+  const t = setup();
+  const p = t.link.poll();
+  await tick();
+  t.sockets[0]!.receive(JSON.stringify({ type: 'scan', id: 's3' }));
+  t.sockets[0]!.receive(JSON.stringify({ type: 'scan', image: 'abc' }));
+  t.fireTimeout(POLL_WAIT_MS);
+  assert.equal(await p, null);
+});
+
+test('replying with a scan result on a dead line is an offline error', async () => {
+  const t = setup();
+  const p = t.link.poll();
+  await tick();
+  t.sockets[0]!.drop();
+  await assert.rejects(p);
+  await assert.rejects(t.link.replyScan('x', null), (e: PiError) => e.kind === 'offline');
+});

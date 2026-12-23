@@ -10,6 +10,9 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import React, { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { openLink } from '../api/switchboard';
+import { base64ToBytes } from '../logic/base64';
+import { toScanReport } from '../logic/scanReport';
+import { useLocalScan } from '../scan/LocalScan';
 import { useSettings } from '../state/settings';
 import type { RunnerProps, RunnerState } from './Runner';
 import { BackgroundState, createBackgroundKeeper } from './background';
@@ -71,6 +74,7 @@ export function describeLlm(llm: PhoneBrain['llm']): string {
 
 export function PhoneBrainProvider({ children }: { children: React.ReactNode }) {
   const { settings, update } = useSettings();
+  const { classifyPhoto } = useLocalScan();
   // "Stop" on the notification switches Llama off for WhatsApp until you start it again (Account > WhatsApp answers).
   const whatsappOnPhone = settings.whatsappBrain === 'phone' && !settings.phoneStopped;
   const wanted = settings.engine === 'phone' || whatsappOnPhone;
@@ -149,13 +153,17 @@ export function PhoneBrainProvider({ children }: { children: React.ReactNode }) 
       poll: (signal) => link.poll(signal),
       reply: (id, answer) => link.reply(id, answer),
       answer: askLocal,
+      // A photo sent on WhatsApp is scanned by the model on this phone. If it isn't ready this throws, and
+      // the switchboard tells the person so on WhatsApp.
+      scan: async (image) => toScanReport((await classifyPhoto({ uri: '', orientation: 1, jpeg: base64ToBytes(image) })).result),
+      replyScan: (id, report) => link.replyScan(id, report),
       onState: (state, info) => setWorker({ state, answered: info.answered, error: info.error }),
     });
     return () => {
       w.stop();
       link.close();
     };
-  }, [running, address, token, askLocal]);
+  }, [running, address, token, askLocal, classifyPhoto]);
 
   // With the screen on and Verde in front, keep the screen awake. Behind another app Android doesn't need it.
   useEffect(() => {

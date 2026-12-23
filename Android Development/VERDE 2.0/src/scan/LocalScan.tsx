@@ -62,7 +62,10 @@ export function describeLocalScan(s: Pick<LocalScan, 'status' | 'progress' | 'me
 
 export function LocalScanProvider({ children }: { children: React.ReactNode }) {
   const { settings } = useSettings();
-  const wanted = settings.modelSource === 'phone';
+  // The scan model is also needed while WhatsApp photos are answered on this phone (phone mode), whatever the
+  // "scan on" setting says, because a photo sent on WhatsApp is scanned here.
+  const whatsappOnPhone = settings.whatsappBrain === 'phone' && !settings.phoneStopped;
+  const wanted = settings.modelSource === 'phone' || whatsappOnPhone;
 
   const [Runner, setRunner] = useState<React.ComponentType<ScanRunnerProps> | null>(null);
   const [unavailable, setUnavailable] = useState<string | null>(null);
