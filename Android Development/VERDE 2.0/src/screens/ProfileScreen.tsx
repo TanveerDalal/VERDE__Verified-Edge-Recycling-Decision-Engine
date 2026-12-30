@@ -62,6 +62,8 @@ export function ProfileScreen({ navigation }: Props) {
           </Pressable>
         </View>
 
+        <NavRow icon="plug" title="My devices" subtitle="Add or control your Verde devices" onPress={() => navigation.navigate('MyDevices')} />
+
         <View style={styles.tiles}>
           <Tile icon="history" label="Scan history" onPress={() => navigation.navigate('History')} />
           <Tile icon="tag" label="Discounts" example onPress={() => navigation.navigate('Example', { kind: 'discounts' })} />

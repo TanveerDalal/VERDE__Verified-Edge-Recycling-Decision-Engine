@@ -8,7 +8,10 @@ import {
   makeReport,
   MAX_NOTES,
   MAX_SCANS,
+  findScan,
+  historyQuestions,
   recordFromOutcome,
+  removeScan,
   sanitizeActivity,
   type ScanRecord,
 } from '../src/logic/history';
@@ -91,4 +94,25 @@ test('saved history that is empty or damaged does not break the app', () => {
   assert.deepEqual(cleaned.scans, [ok]);
   assert.deepEqual(cleaned.reports, []);
   assert.equal(cleaned.feedback.length, 1);
+});
+
+test('a scan can be found and deleted by id, and the rest stay in order', () => {
+  const list = [scan(at(2026, 11, 30, 9)), scan(at(2026, 11, 29, 9)), scan(at(2026, 11, 28, 9))];
+  assert.equal(findScan(list, list[1].id)?.id, list[1].id);
+  assert.equal(findScan(list, 'nope'), undefined);
+  assert.equal(findScan(list, undefined), undefined);
+  assert.deepEqual(removeScan(list, list[1].id).map((s) => s.id), [list[0].id, list[2].id]);
+  assert.equal(removeScan(list, 'nope').length, 3);
+});
+
+test('questions on a scan: three for most items, two for general waste', () => {
+  assert.deepEqual(historyQuestions({ label: 'Glass', bin: 'glass' }), [
+    'Where does glass go?',
+    'How do I get glass ready for the bin?',
+    'Where is the nearest place to take glass?',
+  ]);
+  assert.equal(historyQuestions({ label: 'Paper or cardboard', bin: 'recycling' })[0], 'Where does paper or cardboard go?');
+  const general = historyQuestions({ label: 'General waste', bin: 'general' });
+  assert.equal(general.length, 2);
+  assert.ok(!general.some((q) => q.includes('nearest')));
 });

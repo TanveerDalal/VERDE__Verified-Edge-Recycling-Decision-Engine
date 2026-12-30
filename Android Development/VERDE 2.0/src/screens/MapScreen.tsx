@@ -27,6 +27,7 @@ import { nearestBins, pathCoordinates, shortestPath, snapToGraph } from '../logi
 import { afterAsk, firstStep, judgePosition, LOCATION_TEXT } from '../logic/locationFlow';
 import { askPermission, currentPosition, locationAvailable, locationIsPretend, permissionNow } from '../map/location';
 import { MapCanvas, type MapMode, type RouteLine } from '../map/MapCanvas';
+import { loadLastSpot, saveLastSpot } from '../map/lastSpot';
 import { MAX_ZOOM, MIN_ZOOM, START_CENTRE, START_ZOOM } from '../map/config';
 import { pinColour } from '../map/pinColour';
 import { useSettings } from '../state/settings';
@@ -70,12 +71,15 @@ export function MapScreen({ route, navigation }: BottomTabScreenProps<TabParams,
   // The scan result and Ask Verde open this tab with a bin type already chosen. We use it once, then clear it,
   // so coming back to the tab later keeps whatever the person picked.
   const wantedChip = route.params?.chip;
+  const wantedGo = route.params?.go;
   return (
     <MapBody
       data={loaded.data}
       palette={palette}
       wantedChip={wantedChip}
       onWantedUsed={() => navigation.setParams({ chip: undefined })}
+      wantedGo={wantedGo}
+      onGoUsed={() => navigation.setParams({ go: undefined })}
     />
   );
 }
@@ -85,11 +89,16 @@ function MapBody({
   palette,
   wantedChip,
   onWantedUsed,
+  wantedGo,
+  onGoUsed,
 }: {
   data: MapData;
   palette: ReturnType<typeof useSettings>['palette'];
   wantedChip?: ChipId;
   onWantedUsed: () => void;
+  /** Home's "Go": once your spot is known, pick the nearest point and show the route. */
+  wantedGo?: boolean;
+  onGoUsed: () => void;
 }) {
   const graph = data.graph;
   const [chip, setChip] = useState<ChipId>('recycling');
@@ -127,6 +136,28 @@ function MapBody({
     onWantedUsed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantedChip]);
+
+  // The spot you set last time comes back, and each new spot is kept, so Home can show the nearest recycling point.
+  const [spotChecked, setSpotChecked] = useState(false);
+  const meNow = useRef<LatLon | null>(null);
+  meNow.current = me;
+  useEffect(() => {
+    let alive = true;
+    loadLastSpot(data.box).then((p) => {
+      if (!alive) return;
+      if (p && meNow.current === null) {
+        setMe(p);
+        setCentre(p);
+      }
+      setSpotChecked(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [data.box]);
+  useEffect(() => {
+    if (me) saveLastSpot(me);
+  }, [me]);
 
   const shown = useMemo(() => data.bins.filter((b) => binMatchesChip(b, chip)), [data.bins, chip]);
   const selected: MapBin | null = useMemo(() => shown.find((b) => b.id === selectedId) ?? null, [shown, selectedId]);
@@ -192,6 +223,14 @@ function MapBody({
     }
     pickBin(data.bins[hit.index].id, true);
   }
+
+  // Home's "Go" button: wait until the saved spot has been read, then pick the nearest point with its route.
+  useEffect(() => {
+    if (!wantedGo || !spotChecked) return;
+    if (me && nearest[0]) pickNearest();
+    onGoUsed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedGo, spotChecked, me, nearest]);
 
   function chooseChip(next: ChipId) {
     setChip(next);

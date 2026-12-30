@@ -1,4 +1,4 @@
-// The bottom bar from the design: Home, Map, Bin days, Profile. Scan and Ask are opened from Home, and the Account,
+// The bottom bar from the design: Home, Map, Shop, Bin days, Profile (the list is in logic/tabs.ts). Scan and Ask are opened from Home, and the Account,
 // settings, history and help pages are opened from Profile, so while they are showing, Home or Profile stays lit.
 
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
@@ -6,34 +6,14 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings } from '../state/settings';
-import { Icon, type IconName } from './Icon';
-
-const TABS: { name: string; label: string; icon: IconName }[] = [
-  { name: 'Home', label: 'Home', icon: 'home' },
-  { name: 'Map', label: 'Map', icon: 'map' },
-  { name: 'BinDays', label: 'Bin days', icon: 'cal' },
-  { name: 'Profile', label: 'Profile', icon: 'user' },
-];
-
-const BELONGS_TO: Record<string, string> = {
-  Scan: 'Home',
-  Ask: 'Home',
-  Account: 'Profile',
-  Settings: 'Profile',
-  History: 'Profile',
-  Score: 'Profile',
-  Help: 'Profile',
-  Report: 'Profile',
-  Feedback: 'Profile',
-  Example: 'Profile',
-  Info: 'Profile',
-};
+import { litTab, TABS } from '../logic/tabs';
+import { Icon } from './Icon';
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const { palette } = useSettings();
   const insets = useSafeAreaInsets();
   const current = state.routes[state.index]?.name ?? 'Home';
-  const active = BELONGS_TO[current] ?? current;
+  const active = litTab(current);
 
   return (
     <View

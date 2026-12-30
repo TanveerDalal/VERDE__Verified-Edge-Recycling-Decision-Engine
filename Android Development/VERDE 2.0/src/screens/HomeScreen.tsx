@@ -3,13 +3,21 @@
 // content until there is real data behind them.
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import React from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 import { BrandHeader } from '../components/BrandHeader';
+import { HomeMapCard } from '../components/HomeMapCard';
 import { Icon } from '../components/Icon';
 import { Card, Screen } from '../components/ui';
+import { homeDeviceTarget } from '../logic/devices';
 import { greeting } from '../logic/greeting';
+import { computeStats } from '../logic/history';
+import { scansTile, streakTile } from '../logic/homeCards';
+import type { LatLon } from '../logic/geo';
+import { loadLastSpot } from '../map/lastSpot';
+import { useDevices } from '../state/devices';
+import { useHistory } from '../state/history';
 import { useSettings } from '../state/settings';
 import type { TabParams } from '../../App';
 
@@ -17,20 +25,80 @@ type Props = BottomTabScreenProps<TabParams, 'Home'>;
 
 const ASK_NAME = { phone: 'Llama 3.2 1B on this phone', pi: 'Llama 3.1 8B on the Pi', builtin: 'built-in answers' } as const;
 
-const SORTED_RIGHT = 0.92; // example
-const RING_R = 19;
-const RING_LEN = 2 * Math.PI * RING_R;
+// The Verde assistant (talk to the app) is not built yet (SCRUM-36 to 41). Its icon is here so the place in the design is
+// taken; tapping it says so instead of pretending.
+const ASSISTANT_SOON = 'Verde assistant is coming soon.';
 
 export function HomeScreen({ navigation }: Props) {
   const { settings, palette } = useSettings();
   const cam = settings.cameraSource;
   const mod = settings.modelSource;
+  const { devices } = useDevices();
+  const { scans } = useHistory();
+  const isFocused = useIsFocused();
+  const [spot, setSpot] = useState<LatLon | null>(null);
+  const stats = useMemo(() => computeStats(scans, Date.now()), [scans, isFocused]);
+  const scansT = scansTile(stats);
+  const streakT = streakTile(scans, stats, Date.now());
+
+  // The spot you last set on the Map tab, read again each time Home comes back into view.
+  useEffect(() => {
+    if (!isFocused) return;
+    let alive = true;
+    loadLastSpot().then((p) => alive && setSpot(p));
+    return () => {
+      alive = false;
+    };
+  }, [isFocused]);
+  const deviceTarget = homeDeviceTarget(devices);
+  const [assistantNote, setAssistantNote] = useState(false);
   const chipText = `${cam === 'phone' ? 'Phone camera' : 'Pi camera'}, ${mod === 'phone' ? 'phone model' : 'Pi model'}`;
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <BrandHeader logo eyebrow="VERDE" title={greeting(new Date().getHours())} />
+        <BrandHeader
+          logo
+          eyebrow="VERDE"
+          title={greeting(new Date().getHours())}
+          right={
+            <View style={styles.topButtons}>
+              {deviceTarget ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={deviceTarget.screen === 'Device' ? `My device, ${devices[0].name}` : 'My devices'}
+                  onPress={() =>
+                    deviceTarget.screen === 'Device'
+                      ? navigation.navigate('Device', { id: deviceTarget.id })
+                      : navigation.navigate('MyDevices')
+                  }
+                  style={({ pressed }) => [
+                    styles.topButton,
+                    { backgroundColor: palette.surface, borderColor: palette.border, opacity: pressed ? 0.85 : 1 },
+                  ]}
+                >
+                  <Icon name="plug" size={22} color={palette.text} />
+                </Pressable>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Verde assistant, coming soon"
+                onPress={() => setAssistantNote(true)}
+                style={({ pressed }) => [
+                  styles.topButton,
+                  { backgroundColor: palette.surface, borderColor: palette.border, opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <Icon name="mic" size={22} color={palette.text} />
+              </Pressable>
+            </View>
+          }
+        />
+        {assistantNote ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: palette.textMuted, fontSize: 13, marginTop: -6 }}>
+            {ASSISTANT_SOON}
+          </Text>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -89,58 +157,33 @@ export function HomeScreen({ navigation }: Props) {
         </Pressable>
 
         <View style={styles.pair}>
-          <Card style={[styles.stat, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
-            <View accessible accessibilityLabel="92 percent sorted right this month, example">
-              <Svg width={52} height={52} viewBox="0 0 48 48">
-                <Circle cx={24} cy={24} r={RING_R} stroke={palette.surfaceAlt} strokeWidth={5} fill="none" />
-                <Circle
-                  cx={24}
-                  cy={24}
-                  r={RING_R}
-                  stroke={palette.accent}
-                  strokeWidth={5}
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeDasharray={`${RING_LEN * SORTED_RIGHT} ${RING_LEN}`}
-                  transform="rotate(-90 24 24)"
-                />
-              </Svg>
-              <Text style={[styles.ringText, { color: palette.text }]}>92%</Text>
-            </View>
-            <Text style={{ color: palette.textMuted, fontSize: 12, flex: 1 }}>Sorted right this month · example</Text>
-          </Card>
-          <Card style={styles.stat}>
-            <Text style={{ color: palette.accent, fontSize: 26, fontWeight: '800' }}>
-              12 <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>day streak</Text>
-            </Text>
-            <Text style={{ color: palette.textMuted, fontSize: 12, marginTop: 6 }}>3.4 kg kept from landfill · example</Text>
-          </Card>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${scansT.big} ${scansT.unit}. ${scansT.small}`}
+            onPress={() => navigation.navigate('History')}
+            style={styles.stat}
+          >
+            <Card>
+              <Text style={{ color: palette.accent, fontSize: 28, fontWeight: '800' }}>{scansT.big}</Text>
+              <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>{scansT.unit}</Text>
+              <Text style={{ color: palette.textMuted, fontSize: 12, marginTop: 6 }}>{scansT.small}</Text>
+            </Card>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${streakT.big} ${streakT.unit}. ${streakT.small}`}
+            onPress={() => navigation.navigate('Score')}
+            style={styles.stat}
+          >
+            <Card>
+              <Text style={{ color: palette.accent, fontSize: 28, fontWeight: '800' }}>{streakT.big}</Text>
+              <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>{streakT.unit}</Text>
+              <Text style={{ color: palette.textMuted, fontSize: 12, marginTop: 6 }}>{streakT.small}</Text>
+            </Card>
+          </Pressable>
         </View>
 
-        <Pressable accessibilityRole="button" accessibilityLabel="Nearest recycling point" onPress={() => navigation.navigate('Map')}>
-          <Card style={{ padding: 0, overflow: 'hidden' }}>
-            <View style={[styles.map, { backgroundColor: palette.accentSoft }]}>
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <View
-                  key={i}
-                  style={[styles.pathDot, { backgroundColor: palette.accent, left: 16 + i * 24, top: 44 - Math.sin(i / 1.6) * 26 }]}
-                />
-              ))}
-              <View style={{ position: 'absolute', right: 14, top: 8 }}>
-                <Icon name="pin" size={26} color={palette.accent} strokeWidth={2} />
-              </View>
-            </View>
-            <View style={styles.mapFoot}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.cardTitle, { color: palette.text }]}>Nearest recycling point</Text>
-                <Text style={{ color: palette.textMuted, fontSize: 13 }}>350 m · 4 min walk · example</Text>
-              </View>
-              <View style={[styles.go, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}>
-                <Text style={{ color: palette.text, fontWeight: '700' }}>Go</Text>
-              </View>
-            </View>
-          </Card>
-        </Pressable>
+        <HomeMapCard spot={spot} onOpen={(go) => navigation.navigate('Map', go ? { chip: 'recycling', go: true } : { chip: 'recycling' })} />
       </ScrollView>
     </Screen>
   );
@@ -148,6 +191,8 @@ export function HomeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   scroll: { padding: 20, gap: 14, paddingBottom: 30 },
+  topButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   scan: { borderRadius: 22, padding: 18, gap: 14 },
   scanTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   scanTitle: { fontSize: 22, fontWeight: '800' },
@@ -159,9 +204,4 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: '800' },
   pair: { flexDirection: 'row', gap: 12 },
   stat: { flex: 1 },
-  ringText: { position: 'absolute', left: 0, right: 0, top: 18, textAlign: 'center', fontSize: 12, fontWeight: '800' },
-  map: { height: 92 },
-  pathDot: { position: 'absolute', width: 7, height: 7, borderRadius: 4 },
-  mapFoot: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
-  go: { borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
 });

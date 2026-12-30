@@ -14,6 +14,7 @@ import {
   MAX_SCANS,
   makeReport,
   recordFromOutcome,
+  removeScan,
   sanitizeActivity,
   WrongReport,
 } from '../logic/history';
@@ -26,6 +27,7 @@ interface Ctx extends Activity {
   addWrongReport: (scanId: string, suggested: WrongReport['suggested'], note: string) => void;
   addFeedbackNote: (text: string) => void;
   clearScans: () => void;
+  deleteScan: (id: string) => void;
 }
 
 const HistoryContext = createContext<Ctx | null>(null);
@@ -77,10 +79,11 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
     [change],
   );
   const clearScans = useCallback(() => change((p) => ({ ...p, scans: [] })), [change]);
+  const deleteScan = useCallback((id: string) => change((p) => ({ ...p, scans: removeScan(p.scans, id) })), [change]);
 
   const value = useMemo<Ctx>(
-    () => ({ ...data, loaded, addScanResult, addWrongReport, addFeedbackNote, clearScans }),
-    [data, loaded, addScanResult, addWrongReport, addFeedbackNote, clearScans],
+    () => ({ ...data, loaded, addScanResult, addWrongReport, addFeedbackNote, clearScans, deleteScan }),
+    [data, loaded, addScanResult, addWrongReport, addFeedbackNote, clearScans, deleteScan],
   );
   return <HistoryContext.Provider value={value}>{children}</HistoryContext.Provider>;
 }

@@ -2,7 +2,7 @@
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import React, { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { BrandHeader } from '../components/BrandHeader';
 import { Icon } from '../components/Icon';
@@ -16,12 +16,18 @@ import type { TabParams } from '../../App';
 
 type Props = BottomTabScreenProps<TabParams, 'History'>;
 
-function Row({ scan, now }: { scan: ScanRecord; now: number }) {
+function Row({ scan, now, onOpen }: { scan: ScanRecord; now: number; onOpen: () => void }) {
   const { palette } = useSettings();
   const [photoFailed, setPhotoFailed] = useState(false);
   const colour = binColour(scan.bin, palette);
   const sure = scan.confidence != null ? ` · ${Math.round(scan.confidence * 100)}% sure` : '';
   return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${scan.label}, ${BINS[scan.bin].shortLabel}, ${formatWhen(scan.at, now)}. Open`}
+      onPress={onOpen}
+      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+    >
     <Card style={styles.row}>
       {scan.photoUri && !photoFailed ? (
         <Image
@@ -48,7 +54,9 @@ function Row({ scan, now }: { scan: ScanRecord; now: number }) {
           {scan.source === 'phone' ? ' · on phone' : ' · on the Pi'}
         </Text>
       </View>
+      <Icon name="next" size={20} color={palette.textMuted} />
     </Card>
+    </Pressable>
   );
 }
 
@@ -81,7 +89,7 @@ export function HistoryScreen({ navigation }: Props) {
         ) : (
           <>
             {scans.map((s) => (
-              <Row key={s.id} scan={s} now={now} />
+              <Row key={s.id} scan={s} now={now} onOpen={() => navigation.navigate('ScanDetail', { id: s.id })} />
             ))}
             <Button
               kind="secondary"

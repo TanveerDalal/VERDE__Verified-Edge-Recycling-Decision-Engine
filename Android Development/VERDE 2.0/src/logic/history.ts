@@ -134,6 +134,26 @@ export function computeStats(scans: ScanRecord[], nowMs: number): Stats {
   };
 }
 
+export function removeScan(list: ScanRecord[], id: string): ScanRecord[] {
+  return list.filter((s) => s.id !== id);
+}
+
+export function findScan(list: ScanRecord[], id: string | undefined): ScanRecord | undefined {
+  return list.find((s) => s.id === id);
+}
+
+/**
+ * The questions offered on a scan's detail page ("Ask Verde about it"). They name the item the way Ask's checked
+ * answers know it ("Where does glass go?"). A trip to a drop-off point makes no sense for general waste, so it
+ * gets two questions, everything else gets three.
+ */
+export function historyQuestions(scan: Pick<ScanRecord, 'label' | 'bin'>): string[] {
+  const item = scan.label.trim().toLowerCase() || 'this item';
+  const out = [`Where does ${item} go?`, `How do I get ${item} ready for the bin?`];
+  if (scan.bin !== 'general') out.push(`Where is the nearest place to take ${item}?`);
+  return out;
+}
+
 /** "Today 14:05", "Yesterday 09:30", or "21 Dec 18:12". */
 export function formatWhen(atMs: number, nowMs: number): string {
   const at = new Date(atMs);
