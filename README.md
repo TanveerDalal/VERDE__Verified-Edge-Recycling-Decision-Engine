@@ -6,16 +6,16 @@ VERDE identifies household waste from a photo and gives clear, UK-relevant dispo
 
 > MSc Artificial Intelligence project, Anglia Ruskin University
 
-The main app is now **VERDE 2.0**, a rebuild in React Native. It adds a recycling map for Cambridge, bin days with reminders, and a chat that gives a checked answer first and lets Llama put it in simpler words second. The first Kotlin app is still in the repository.
+The app is **VERDE 2.0**, built in React Native. It scans items, shows a recycling map for Cambridge, keeps your bin days with reminders, and has a chat that gives a checked answer first and lets Llama put it in simpler words second.
 
 <p align="center">
-  <img src="images/app_home_pi_camera.jpg" width="220" alt="VERDE home screen with the live Pi camera">
+  <img src="Android%20Development/VERDE%202.0/docs/screenshots/scan.jpg" width="220" alt="VERDE scan screen: choose the camera and the model">
   &nbsp;
-  <img src="images/app_scan_result.jpg" width="220" alt="Scan result: food or garden waste, 91% match">
+  <img src="Android%20Development/VERDE%202.0/docs/screenshots/result.jpg" width="220" alt="VERDE result: the bin first, then the steps">
   &nbsp;
   <img src="images/pi_setup.jpg" width="250" alt="Raspberry Pi 5 with Camera Module 3">
 </p>
-<p align="center"><em>Scan an item with the Pi camera → VERDE names the class, shows its confidence and gives disposal advice</em></p>
+<p align="center"><em>Scan an item → VERDE names the class, shows its confidence and gives disposal advice</em></p>
 
 ---
 
@@ -29,14 +29,13 @@ Recycling rules differ between UK local authorities, so people are often unsure 
 - **Disposal advice** from Llama 3.1 8B Instruct (4-bit) on the Pi CPU, grounded in a knowledge base built from UK government recycling guidance
 - **Checked recycling facts:** 76 everyday items, with the Greater Cambridge rules (blue, black and green bins, glass, food, soft plastic) written in. Ask Verde shows the checked answer first and Llama's simpler wording second, so a small model can't quietly change the advice
 - **VERDE 2.0 app** (React Native, Expo, TypeScript): scan, result, Ask Verde, a Cambridge recycling map with walking routes, bin days with reminders, scan history you can ask Verde about again, and a Shop and My devices preview for the planned smart bin
-- **First Android app** (Kotlin) with phone-only and phone + Pi modes, live Pi camera feed, results with UK bin mapping, an Ask/chat screen, a Bin Guide, scan History and an Impact tab
 - **On-phone Llama 3.2 1B** with a fallback chain: phone → Pi → built-in advice
 - **WhatsApp access** via the Meta Cloud API and a Cloudflare Workers switchboard: send a photo or a question and get advice back. The VERDE app picks whether the Pi or the phone answers
 - **Safety check** that redirects concerning messages to appropriate support resources
 
 ## The product
 
-### VERDE 2.0 app (React Native)
+### VERDE app (React Native)
 
 <table>
   <tr>
@@ -53,22 +52,11 @@ Recycling rules differ between UK local authorities, so people are often unsure 
 
 Home shows a small live map with the nearest recycling point, your real next bin day and your real scan counts. Profile opens My devices, and the Shop tab holds a "coming soon" card for the smart bin. Both are labelled as examples until there is a device to sell.
 
-### First Android app (Kotlin)
+### WhatsApp
 
-<table>
-  <tr>
-    <td align="center"><img src="images/app_phone_camera.jpg" width="190"><br><b>Scan</b><br>Phone or Pi camera</td>
-    <td align="center"><img src="images/app_scan_result.jpg" width="190"><br><b>Result</b><br>Class, confidence, bin</td>
-    <td align="center"><img src="images/app_ask_pi_llama.jpg" width="190"><br><b>Ask (Pi)</b><br>Llama 3.1 8B on the Pi</td>
-    <td align="center"><img src="images/app_ask_phone_llama.jpg" width="190"><br><b>Ask (phone)</b><br>Llama 3.2 1B on the phone</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="images/app_history.jpg" width="190"><br><b>History</b><br>Past scans and bins</td>
-    <td align="center"><img src="images/app_impact.jpg" width="190"><br><b>Impact</b><br>Items kept out of landfill, CO₂ saved</td>
-    <td align="center"><img src="images/whatsapp.jpg" width="190"><br><b>WhatsApp</b><br>Send a photo, get advice</td>
-    <td align="center"><img src="images/app_home_pi_camera.jpg" width="190"><br><b>Live Pi feed</b><br>Raspberry Pi camera in the app</td>
-  </tr>
-</table>
+<p align="center">
+  <img src="images/whatsapp.jpg" width="220" alt="WhatsApp: send a photo, get advice">
+</p>
 
 ### Raspberry Pi 5 edge device
 
@@ -97,7 +85,7 @@ Home shows a small live map with the nearest recycling point, your real next bin
 ## System architecture
 
 ```
- Android app (Kotlin) ──Wi-Fi──► Raspberry Pi 5 server (Python)
+ VERDE 2.0 app ──Wi-Fi──► Raspberry Pi 5 server (Python)
    │  phone-only mode:              ├─ Camera Module 3 capture
    │  EfficientNet-B0 (.pte)        ├─ EfficientNet-B0 classifier (ExecuTorch + XNNPACK)
    │  Llama 3.2 1B                  ├─ Knowledge base lookup (JSON)
@@ -123,7 +111,7 @@ After a scan, the Pi also keeps ready-made explanations for the common items, so
 
 | Folder | What is in it |
 |---|---|
-| [`Android Development`](Android%20Development) | Both phone apps: the first Kotlin app and VERDE 2.0 |
+| [`Android Development`](Android%20Development) | The VERDE phone app, with its own README |
 | [`Pi`](Pi) | The Raspberry Pi servers, the checked knowledge file and their tests |
 | [`Switchboard`](Switchboard) | The Cloudflare Worker that sits in front of WhatsApp |
 | [`Analysis`](Analysis) | The dataset and model notebooks |
