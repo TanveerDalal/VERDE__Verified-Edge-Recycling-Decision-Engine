@@ -1,4 +1,8 @@
-# VERDE: Smart Recycling and Waste Segregation Assistant
+<p align="center">
+  <img src="images/verde-logo.png" width="140" alt="VERDE logo: a bin with a leaf and circuit lines">
+</p>
+
+<h1 align="center">VERDE: Smart Recycling and Waste Segregation Assistant</h1>
 
 **Point a camera at an item, find out which UK bin it belongs in. All AI runs on-device on Arm hardware, with no cloud.**
 
