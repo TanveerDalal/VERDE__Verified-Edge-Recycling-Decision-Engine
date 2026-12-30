@@ -4,21 +4,25 @@
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandHeader } from '../components/BrandHeader';
 import { HomeMapCard } from '../components/HomeMapCard';
 import { Icon } from '../components/Icon';
 import { Card, Screen } from '../components/ui';
+import { type BinDaysSetup, calendarDay, parseSetup } from '../logic/binDays';
 import { homeDeviceTarget } from '../logic/devices';
 import { greeting } from '../logic/greeting';
 import { computeStats } from '../logic/history';
+import { BIN_DAYS_KEY, homeBinCard, tileBin } from '../logic/homeBinDay';
 import { scansTile, streakTile } from '../logic/homeCards';
 import type { LatLon } from '../logic/geo';
 import { loadLastSpot } from '../map/lastSpot';
 import { useDevices } from '../state/devices';
 import { useHistory } from '../state/history';
 import { useSettings } from '../state/settings';
+import { binColour } from '../theme/colors';
 import type { TabParams } from '../../App';
 
 type Props = BottomTabScreenProps<TabParams, 'Home'>;
@@ -37,9 +41,25 @@ export function HomeScreen({ navigation }: Props) {
   const { scans } = useHistory();
   const isFocused = useIsFocused();
   const [spot, setSpot] = useState<LatLon | null>(null);
+  const [binSetup, setBinSetup] = useState<BinDaysSetup | null>(null);
+  const [today, setToday] = useState(() => calendarDay(new Date()));
+  const binCard = useMemo(() => homeBinCard(binSetup, today), [binSetup, today]);
   const stats = useMemo(() => computeStats(scans, Date.now()), [scans, isFocused]);
   const scansT = scansTile(stats);
   const streakT = streakTile(scans, stats, Date.now());
+
+  // The bin days you set up on the Bin days tab, read again each time Home comes back into view (so "Tomorrow" is right after midnight).
+  useEffect(() => {
+    if (!isFocused) return;
+    setToday(calendarDay(new Date()));
+    let alive = true;
+    AsyncStorage.getItem(BIN_DAYS_KEY)
+      .then((raw) => alive && setBinSetup(raw ? parseSetup(JSON.parse(raw)) : null))
+      .catch(() => alive && setBinSetup(null));
+    return () => {
+      alive = false;
+    };
+  }, [isFocused]);
 
   // The spot you last set on the Map tab, read again each time Home comes back into view.
   useEffect(() => {
@@ -140,17 +160,24 @@ export function HomeScreen({ navigation }: Props) {
           </Card>
         </Pressable>
 
-        <Pressable accessibilityRole="button" accessibilityLabel="Bin days" onPress={() => navigation.navigate('BinDays')}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Bin days. ${binCard.kicker}. ${binCard.title}. ${binCard.sub}`}
+          onPress={() => navigation.navigate('BinDays')}
+        >
           <Card style={styles.rowCard}>
-            <View style={[styles.tile, { backgroundColor: '#7DBBFF' }]}>
+            <View
+              style={[styles.tile, { backgroundColor: binCard.first ? binColour(tileBin(binCard.first), palette) : palette.surfaceAlt }]}
+            >
               <Text accessible={false} style={styles.emoji}>
                 🗑️
               </Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '700' }}>TOMORROW · EXAMPLE</Text>
-              <Text style={[styles.cardTitle, { color: palette.text }]}>Blue bin goes out</Text>
-              <Text style={{ color: palette.textMuted, fontSize: 13 }}>Black bin next week</Text>
+              <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '700' }}>{binCard.kicker}</Text>
+              <Text style={[styles.cardTitle, { color: palette.text }]}>{binCard.title}</Text>
+              {binCard.sub ? <Text style={{ color: palette.textMuted, fontSize: 13 }}>{binCard.sub}</Text> : null}
+              {binCard.note ? <Text style={{ color: palette.textMuted, fontSize: 12, marginTop: 4 }}>{binCard.note}</Text> : null}
             </View>
             <Icon name="next" size={20} color={palette.textMuted} />
           </Card>
@@ -163,10 +190,10 @@ export function HomeScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('History')}
             style={styles.stat}
           >
-            <Card>
+            <Card style={{ flex: 1 }}>
               <Text style={{ color: palette.accent, fontSize: 28, fontWeight: '800' }}>{scansT.big}</Text>
               <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>{scansT.unit}</Text>
-              <Text style={{ color: palette.textMuted, fontSize: 12, marginTop: 6 }}>{scansT.small}</Text>
+              <Text numberOfLines={2} style={[styles.statSmall, { color: palette.textMuted }]}>{scansT.small}</Text>
             </Card>
           </Pressable>
           <Pressable
@@ -175,10 +202,10 @@ export function HomeScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('Score')}
             style={styles.stat}
           >
-            <Card>
+            <Card style={{ flex: 1 }}>
               <Text style={{ color: palette.accent, fontSize: 28, fontWeight: '800' }}>{streakT.big}</Text>
               <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>{streakT.unit}</Text>
-              <Text style={{ color: palette.textMuted, fontSize: 12, marginTop: 6 }}>{streakT.small}</Text>
+              <Text numberOfLines={2} style={[styles.statSmall, { color: palette.textMuted }]}>{streakT.small}</Text>
             </Card>
           </Pressable>
         </View>
@@ -202,6 +229,8 @@ const styles = StyleSheet.create({
   tile: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontSize: 22 },
   cardTitle: { fontSize: 16, fontWeight: '800' },
-  pair: { flexDirection: 'row', gap: 12 },
+  pair: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
   stat: { flex: 1 },
+  // Two lines of room in both tiles, so they stay the same height whatever the words are.
+  statSmall: { fontSize: 12, lineHeight: 16, minHeight: 32, marginTop: 6 },
 });

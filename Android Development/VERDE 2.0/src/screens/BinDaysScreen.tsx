@@ -584,7 +584,8 @@ const styles = StyleSheet.create({
   bigBins: { fontSize: 20, fontWeight: '800', flexShrink: 1 },
   small: { fontSize: 13, lineHeight: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  dots: { flexDirection: 'row', gap: 4, minWidth: 18 },
+  // A fixed width (room for three dots: blue, green and food is the most that go out on one day), so the words line up in every row.
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 50 },
   note: { borderRadius: 12, borderWidth: 1, padding: 10 },
   paste: { minHeight: 120, borderRadius: 12, borderWidth: 1, padding: 12, marginTop: 10, fontSize: 14, textAlignVertical: 'top' },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
