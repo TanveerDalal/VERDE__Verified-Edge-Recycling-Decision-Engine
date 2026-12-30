@@ -7,14 +7,21 @@ Llama 3.1 8B Instruct, using ONLY the checked facts from advice.py.
   POST /ask       {"question": "Can I recycle pizza boxes?", "fact": "..."}  (fact optional)
   GET  /health    (no token) - is the model there, is Llama busy
 
+Scan explanations (/explain) are stored in a small JSON file once Llama has written them, so the same
+item is explained instantly the next time (Llama runs at temperature 0, so the answer would be the same
+anyway). Free questions (/ask) are people's own words and are never stored.
+  POST /prewarm   (token) - fills the stored explanations in the background, one item at a time, once
+
 The model is run with ExecuTorch's llama_main, one question at a time (a second request
 while Llama is busy gets HTTP 429, so scans on port 5000 stay responsive).
 Start:  export VERDE_LLAMA_TOKEN=<secret>  then  python pi/llama_server.py
 """
+import hashlib
 import hmac
 import json
 import os
 import re
+import select
 import subprocess
 import threading
 import time
@@ -31,6 +38,10 @@ THREADS = os.environ.get("LLAMA_THREADS", "4")
 SEQ_LEN = os.environ.get("LLAMA_SEQ_LEN", "260")      # prompt + answer, in tokens
 TIMEOUT_S = int(os.environ.get("LLAMA_TIMEOUT_S", "240"))
 TOKEN = os.environ.get("VERDE_LLAMA_TOKEN", "")
+# llama_serve = the same runner, but it stays loaded between questions (saves the ~14 s model load)
+LLAMA_SERVE = os.environ.get("LLAMA_SERVE", os.path.join(os.path.dirname(LLAMA_MAIN), "llama_serve"))
+DONE = b"<<<VERDE_DONE>>>"
+CACHE_FILE = os.environ.get("LLAMA_CACHE_FILE", os.path.join(HOME, "llama_explain_cache.json"))
 
 if not TOKEN:
     raise SystemExit("Set VERDE_LLAMA_TOKEN first, for example: export VERDE_LLAMA_TOKEN=$(python3 -c 'import secrets;print(secrets.token_urlsafe(16))')")
@@ -70,8 +81,8 @@ def build_prompt(key, confidence):
         "Warnings: " + "; ".join(item["warnings"]),
         "Why it matters: " + item["why"],
     ]
-    if confidence is not None:
-        facts.append(f"Camera confidence: {round(confidence * 100)}%")
+    # The exact percentage is left out on purpose: the answer then depends only on the item and on
+    # "sure / not sure", so each of the few possible answers can be stored and reused.
     if uncertain:
         facts.append("The camera is NOT sure about this result.")
     user = "Facts:\n" + "\n".join(facts) + "\n\nExplain to the user where this item goes and what to do first."
@@ -97,8 +108,8 @@ def wrap(user):
     )
 
 
-def run_llama(prompt):
-    """Run llama_main once and return (answer text, stats dict)."""
+def run_llama_oneshot(prompt):
+    """Run llama_main once (loads the model every time) and return (answer text, stats dict)."""
     cmd = [LLAMA_MAIN, f"--model_path={MODEL}", f"--tokenizer_path={TOKENIZER}",
            f"--cpu_threads={THREADS}", f"--seq_len={SEQ_LEN}", "--temperature=0", f"--prompt={prompt}"]
     out = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=TIMEOUT_S)
@@ -122,6 +133,152 @@ def run_llama(prompt):
     return answer, stats
 
 
+class Worker:
+    """Keeps one llama_serve process alive so the model is loaded only once."""
+
+    def __init__(self):
+        self.proc = None
+        self.buffer = b""
+
+    @property
+    def warm(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def stop(self):
+        if self.proc is not None:
+            try:
+                self.proc.kill()
+                self.proc.wait(timeout=5)
+            except Exception:
+                pass
+        self.proc = None
+        self.buffer = b""
+
+    def _read_until(self, marker, timeout):
+        """Read the worker's output until `marker` followed by a newline, or raise on timeout."""
+        deadline = time.time() + timeout
+        fd = self.proc.stdout.fileno()
+        while True:
+            at = self.buffer.find(marker)
+            if at >= 0:
+                end = self.buffer.find(b"\n", at)
+                if end >= 0:
+                    chunk, self.buffer = self.buffer[:end], self.buffer[end + 1:]
+                    return chunk
+            left = deadline - time.time()
+            if left <= 0:
+                raise subprocess.TimeoutExpired("llama_serve", timeout)
+            if not select.select([fd], [], [], min(left, 1.0))[0]:
+                if self.proc.poll() is not None:
+                    raise RuntimeError("llama_serve stopped (exit code %s)" % self.proc.returncode)
+                continue
+            data = os.read(fd, 65536)
+            if not data:
+                raise RuntimeError("llama_serve stopped (exit code %s)" % self.proc.poll())
+            self.buffer += data
+
+    def start(self):
+        self.stop()
+        cmd = [LLAMA_SERVE, f"--model_path={MODEL}", f"--tokenizer_path={TOKENIZER}",
+               f"--cpu_threads={THREADS}", f"--seq_len={SEQ_LEN}", "--temperature=0"]
+        log = open(os.path.join(HOME, "llama_serve.log"), "ab")
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, bufsize=0)
+        try:
+            self._read_until(b"READY", 120)
+        except Exception:
+            self.stop()
+            raise
+
+    def ask(self, prompt):
+        if not self.warm:
+            self.start()
+        data = prompt.encode("utf-8")
+        try:
+            self.proc.stdin.write(str(len(data)).encode() + b"\n" + data)
+            self.proc.stdin.flush()
+            chunk = self._read_until(DONE, TIMEOUT_S)
+        except Exception:
+            self.stop()                      # start fresh next time
+            raise
+        text, _, tail = chunk.partition(DONE)
+        info = json.loads(tail.decode("utf-8", "replace").strip())
+        return text.decode("utf-8", "replace"), info
+
+
+worker = Worker()
+
+
+class ExplainCache:
+    """Finished scan explanations, kept in a small JSON file so they survive a restart.
+    The key is a hash of the model name, the length setting and the whole prompt, so changing the advice,
+    the wording or the model makes the old answers unused on their own."""
+
+    def __init__(self, path):
+        self.path = path
+        self.lock = threading.Lock()
+        self.items = {}
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                self.items = {k: v for k, v in data.items()
+                              if isinstance(v, dict) and v.get("answer") and isinstance(v.get("stats"), dict)}
+        except FileNotFoundError:
+            pass
+        except Exception as err:                     # a damaged file is ignored, not fatal
+            print("explain cache ignored:", err, flush=True)
+
+    @staticmethod
+    def key(prompt):
+        raw = f"{os.path.basename(MODEL)}|{SEQ_LEN}|{prompt}"
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def get(self, prompt):
+        with self.lock:
+            return self.items.get(self.key(prompt))
+
+    def put(self, prompt, answer, stats):
+        with self.lock:
+            self.items[self.key(prompt)] = {"answer": answer, "stats": stats, "saved": int(time.time())}
+            try:
+                tmp = self.path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(self.items, f)
+                os.replace(tmp, self.path)           # all or nothing, never a half-written file
+            except Exception as err:                 # not saving is fine, the answer still goes out
+                print("explain cache not saved:", err, flush=True)
+
+    def __len__(self):
+        with self.lock:
+            return len(self.items)
+
+
+explain_cache = ExplainCache(CACHE_FILE)
+prewarming = threading.Event()
+
+
+def run_llama(prompt):
+    """Answer one prompt. Uses the always-loaded worker if llama_serve exists, else llama_main."""
+    if not os.path.exists(LLAMA_SERVE):
+        return run_llama_oneshot(prompt)
+    text, info = worker.ask(prompt)
+    if not info.get("ok"):
+        raise RuntimeError("llama_serve failed to generate")
+    answer = re.split(r"<\|eot_id\||<\|end_of_text\|", text)[0].strip()
+    if not answer:
+        raise RuntimeError("llama_serve gave an empty answer")
+    tokens = info.get("generated_tokens", 0)
+    gen_s = info.get("total_s", 0) - max(info.get("first_token_s", 0), 0)
+    stats = {
+        "load_s": 0.0,                       # the model was already loaded
+        "first_token_s": round(info.get("first_token_s", 0), 2),
+        "generated_tokens": tokens,
+        "tokens_per_s": round((tokens - 1) / gen_s, 2) if gen_s > 0 and tokens > 1 else None,
+        "warm": True,
+    }
+    return answer, stats
+
+
 def authorised():
     return hmac.compare_digest(request.headers.get("X-Token", ""), TOKEN)
 
@@ -129,7 +286,8 @@ def authorised():
 @app.get("/health")
 def health():
     return jsonify(ok=True, model_found=os.path.exists(MODEL), llama_found=os.path.exists(LLAMA_MAIN),
-                   busy=busy.locked())
+                   busy=busy.locked(), warm=worker.warm, fast_runner_found=os.path.exists(LLAMA_SERVE),
+                   stored_explanations=len(explain_cache), prewarming=prewarming.is_set())
 
 
 @app.post("/ask")
@@ -168,11 +326,18 @@ def explain():
         confidence = None if body.get("confidence") is None else float(body["confidence"])
     except (TypeError, ValueError):
         return jsonify(error="confidence must be a number from 0 to 1"), 400
+    prompt = build_prompt(key, confidence)
+    started = time.time()
+    saved = explain_cache.get(prompt)
+    if saved:                                        # stored earlier: instant, even while Llama is busy
+        return jsonify(label=key, explanation=saved["answer"], seconds=round(time.time() - started, 2),
+                       cached=True, **saved["stats"])
     if not busy.acquire(blocking=False):
         return jsonify(error="Llama is busy, try again in a moment", busy=True), 429
     started = time.time()
     try:
-        answer, stats = run_llama(build_prompt(key, confidence))
+        answer, stats = run_llama(prompt)
+        explain_cache.put(prompt, answer, stats)
     except subprocess.TimeoutExpired:
         return jsonify(error="Llama took too long"), 504
     except Exception as err:                       # keep the server alive whatever happens
@@ -182,5 +347,47 @@ def explain():
     return jsonify(label=key, explanation=answer, seconds=round(time.time() - started, 1), **stats)
 
 
+def prewarm_worker():
+    """Write and store every explanation that is missing (each item, sure and not sure), one at a time.
+    A question that arrives meanwhile is told Llama is busy, as usual."""
+    try:
+        for key in sorted(ADVICE):
+            for confidence in (1.0, 0.0):            # sure, then not sure
+                prompt = build_prompt(key, confidence)
+                if explain_cache.get(prompt):
+                    continue
+                with busy:
+                    answer, stats = run_llama(prompt)
+                explain_cache.put(prompt, answer, stats)
+                print("stored explanation:", key, "sure" if confidence else "not sure", flush=True)
+    except Exception as err:
+        print("prewarm stopped:", err, flush=True)
+    finally:
+        prewarming.clear()
+
+
+@app.post("/prewarm")
+def prewarm():
+    if not authorised():
+        return jsonify(error="bad or missing X-Token"), 401
+    total = len(ADVICE) * 2
+    if prewarming.is_set():
+        return jsonify(ok=True, already_running=True, stored=len(explain_cache), total=total)
+    prewarming.set()
+    threading.Thread(target=prewarm_worker, daemon=True).start()
+    return jsonify(ok=True, started=True, stored=len(explain_cache), total=total)
+
+
+def preload():
+    """Load the model right at start-up (busy while loading, so early questions get 429, not a long wait)."""
+    with busy:
+        try:
+            if os.path.exists(LLAMA_SERVE):
+                worker.start()
+        except Exception as err:
+            print("preload failed:", err, flush=True)
+
+
 if __name__ == "__main__":
+    threading.Thread(target=preload, daemon=True).start()
     app.run(host="0.0.0.0", port=5001, threaded=True)
