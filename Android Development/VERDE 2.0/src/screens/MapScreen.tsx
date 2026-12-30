@@ -25,7 +25,7 @@ import {
 import { describeBenchmark, routeBenchmark } from '../logic/routeBenchmark';
 import { nearestBins, pathCoordinates, shortestPath, snapToGraph } from '../logic/routing';
 import { afterAsk, firstStep, judgePosition, LOCATION_TEXT } from '../logic/locationFlow';
-import { askPermission, currentPosition, locationAvailable, permissionNow } from '../map/location';
+import { askPermission, currentPosition, locationAvailable, locationIsPretend, permissionNow } from '../map/location';
 import { MapCanvas, type MapMode, type RouteLine } from '../map/MapCanvas';
 import { MAX_ZOOM, MIN_ZOOM, START_CENTRE, START_ZOOM } from '../map/config';
 import { pinColour } from '../map/pinColour';
@@ -239,7 +239,8 @@ function MapBody({
     setLocating(false);
     if (here.kind === 'unavailable') return setNotice(LOCATION_TEXT.unavailable);
     if (here.kind === 'outside') return setNotice(LOCATION_TEXT.outside);
-    setNotice(null);
+    // Test mode (development builds without the location module): say so, so nobody mistakes it for real GPS.
+    setNotice(locationIsPretend() ? 'Test mode: this is a pretend spot in Cambridge city centre. This build has no real location yet.' : null);
     setMe(here.at);
     setCentre(here.at);
   }

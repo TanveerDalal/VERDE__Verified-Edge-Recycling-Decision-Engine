@@ -15,7 +15,26 @@ interface LocationModule {
   Accuracy: { Balanced: number };
 }
 
+/**
+ * Development builds only (Metro running on a laptop): when the build has no location module, a pretend one stands in,
+ * so the explainer, the permission steps and the "you are here" dot can be tried by reloading Metro.
+ * It "asks" once, says yes, and places you in Cambridge city centre. Release builds never use it.
+ */
+let pretendAllowed = false;
+const PRETEND: LocationModule | null = __DEV__
+  ? {
+      getForegroundPermissionsAsync: async () => ({ status: pretendAllowed ? 'granted' : 'undetermined', canAskAgain: true }),
+      requestForegroundPermissionsAsync: async () => {
+        pretendAllowed = true;
+        return { status: 'granted', canAskAgain: true };
+      },
+      getCurrentPositionAsync: async () => ({ coords: { latitude: 52.2043, longitude: 0.119 } }),
+      Accuracy: { Balanced: 3 },
+    }
+  : null;
+
 let cached: LocationModule | null | undefined;
+let pretending = false;
 
 function load(): LocationModule | null {
   if (cached !== undefined) return cached;
@@ -26,7 +45,17 @@ function load(): LocationModule | null {
   } catch {
     cached = null;
   }
+  if (cached === null && PRETEND) {
+    cached = PRETEND;
+    pretending = true;
+  }
   return cached;
+}
+
+/** True when the position is the pretend one (development builds without the module). */
+export function locationIsPretend(): boolean {
+  load();
+  return pretending;
 }
 
 export function locationAvailable(): boolean {
