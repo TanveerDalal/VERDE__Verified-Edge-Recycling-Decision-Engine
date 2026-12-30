@@ -57,6 +57,16 @@ SYSTEM = (
 )
 
 
+# Free questions (/ask) use their own, shorter instructions. Llama writes about 2.4 words a second and reads the
+# prompt before it starts, so a shorter prompt and a shorter answer both save seconds (SCRUM-50). SYSTEM above is
+# left exactly as it was, because the stored scan explanations are keyed on it.
+ASK_SYSTEM = (
+    "You are VERDE, a UK recycling assistant. Use ONLY the facts given. Reply in one or two short sentences "
+    "(under 35 words), bin first, and keep any 'never' warning. With no facts, say you are not sure "
+    "and suggest the local council."
+)
+
+
 def find_key(label):
     """Accept 'plastic', 'food_garden', or the display name such as 'Food or garden waste'."""
     text = str(label or "").strip().lower()
@@ -93,16 +103,17 @@ def build_ask_prompt(question, fact):
     """Free question from the Ask tab. 'fact' is the checked UK advice the app found, if any."""
     if fact:
         user = (f"Facts: {fact}\n\nUser question: {question}\n\n"
-                "Answer the question using ONLY these facts.")
+                "Answer in one or two short sentences using ONLY these facts.")
     else:
         user = (f"User question: {question}\n\n"
-                "Answer briefly. If you are not sure, say so and suggest checking with the local council.")
-    return wrap(user)
+                "Answer in one or two short sentences. If you are not sure, say so and suggest checking with the local council.")
+    return wrap(user, ASK_SYSTEM)
 
 
-def wrap(user):
+def wrap(user, system=None):
+    system = SYSTEM if system is None else system   # looked up when called, so the scan prompt always follows SYSTEM
     return (
-        f"<|start_header_id|>system<|end_header_id|>\n\n{SYSTEM}<|eot_id|>"
+        f"<|start_header_id|>system<|end_header_id|>\n\n{system}<|eot_id|>"
         f"<|start_header_id|>user<|end_header_id|>\n\n{user}<|eot_id|>"
         f"<|start_header_id|>assistant<|end_header_id|>\n\n"
     )
