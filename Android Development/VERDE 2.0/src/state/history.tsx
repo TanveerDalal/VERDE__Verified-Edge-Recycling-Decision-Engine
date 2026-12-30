@@ -19,13 +19,16 @@ import {
   WrongReport,
 } from '../logic/history';
 
+import { removeFeedback } from '../logic/feedback';
+
 const KEY = 'verde.activity.v1';
 
 interface Ctx extends Activity {
   loaded: boolean;
   addScanResult: (outcome: ScanOutcome) => void;
   addWrongReport: (scanId: string, suggested: WrongReport['suggested'], note: string) => void;
-  addFeedbackNote: (text: string) => void;
+  addFeedbackNote: (text: string, kind?: string, parts?: string[], ratings?: Record<string, number>) => void;
+  deleteFeedbackNote: (id: string) => void;
   clearScans: () => void;
   deleteScan: (id: string) => void;
 }
@@ -75,15 +78,20 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
     [change],
   );
   const addFeedbackNote = useCallback(
-    (text: string) => change((p) => ({ ...p, feedback: addNote(p.feedback, makeFeedback(text, Date.now())) })),
+    (text: string, kind?: string, parts?: string[], ratings?: Record<string, number>) =>
+      change((p) => ({ ...p, feedback: addNote(p.feedback, makeFeedback(text, Date.now(), kind, parts, ratings)) })),
+    [change],
+  );
+  const deleteFeedbackNote = useCallback(
+    (id: string) => change((p) => ({ ...p, feedback: removeFeedback(p.feedback, id) })),
     [change],
   );
   const clearScans = useCallback(() => change((p) => ({ ...p, scans: [] })), [change]);
   const deleteScan = useCallback((id: string) => change((p) => ({ ...p, scans: removeScan(p.scans, id) })), [change]);
 
   const value = useMemo<Ctx>(
-    () => ({ ...data, loaded, addScanResult, addWrongReport, addFeedbackNote, clearScans, deleteScan }),
-    [data, loaded, addScanResult, addWrongReport, addFeedbackNote, clearScans, deleteScan],
+    () => ({ ...data, loaded, addScanResult, addWrongReport, addFeedbackNote, deleteFeedbackNote, clearScans, deleteScan }),
+    [data, loaded, addScanResult, addWrongReport, addFeedbackNote, deleteFeedbackNote, clearScans, deleteScan],
   );
   return <HistoryContext.Provider value={value}>{children}</HistoryContext.Provider>;
 }

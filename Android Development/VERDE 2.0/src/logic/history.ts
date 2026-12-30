@@ -32,6 +32,10 @@ export interface FeedbackNote {
   id: string;
   at: number;
   text: string;
+  kind?: string; // 'idea' | 'problem' | 'like' | 'other'. Old notes have none and show as Other.
+  part?: string; // old notes: one part of the app
+  parts?: string[]; // which parts of the app the note is about, see logic/feedback.ts
+  ratings?: Record<string, number>; // part id -> 1..10, only the parts the person rated
 }
 
 export interface Activity {
@@ -73,8 +77,28 @@ export function makeReport(scanId: string, suggested: WrongReport['suggested'], 
   return { id: newId(at), at, scanId, suggested, note: note.trim() };
 }
 
-export function makeFeedback(text: string, at: number): FeedbackNote {
-  return { id: newId(at), at, text: text.trim() };
+export function makeFeedback(
+  text: string,
+  at: number,
+  kind?: string,
+  parts?: string[],
+  ratings?: Record<string, number>,
+): FeedbackNote {
+  const note: FeedbackNote = { id: newId(at), at, text: text.trim() };
+  if (kind) note.kind = kind;
+  if (parts && parts.length > 0) note.parts = [...parts];
+  if (ratings && Object.keys(ratings).length > 0) note.ratings = { ...ratings };
+  return note;
+}
+
+/** Saved ratings can be half written. Keep only whole numbers from 1 to 10. */
+function cleanSavedRatings(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 10) out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export function addNote<T>(list: T[], note: T): T[] {
@@ -176,7 +200,17 @@ export function sanitizeActivity(raw: unknown): Activity {
     ? o.reports.filter((r): r is WrongReport => !!r && typeof r.id === 'string' && typeof r.scanId === 'string')
     : [];
   const feedback = Array.isArray(o.feedback)
-    ? o.feedback.filter((f): f is FeedbackNote => !!f && typeof f.id === 'string' && typeof f.text === 'string')
+    ? o.feedback
+        .filter((f): f is FeedbackNote => !!f && typeof f.id === 'string' && typeof f.text === 'string')
+        .map((f) => ({
+          id: f.id,
+          at: typeof f.at === 'number' ? f.at : 0,
+          text: f.text,
+          ...(typeof f.kind === 'string' ? { kind: f.kind } : {}),
+          ...(typeof f.part === 'string' ? { part: f.part } : {}),
+          ...(Array.isArray(f.parts) && f.parts.every((x) => typeof x === 'string') && f.parts.length > 0 ? { parts: f.parts } : {}),
+          ...(cleanSavedRatings(f.ratings) ? { ratings: cleanSavedRatings(f.ratings) } : {}),
+        }))
     : [];
   return { scans: scans.slice(0, MAX_SCANS), reports: reports.slice(0, MAX_NOTES), feedback: feedback.slice(0, MAX_NOTES) };
 }

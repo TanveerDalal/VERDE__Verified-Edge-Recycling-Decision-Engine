@@ -4,10 +4,11 @@
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BrandHeader } from '../components/BrandHeader';
 import { Group, GroupItem, SectionTitle } from '../components/Rows';
 import { Body, Screen } from '../components/ui';
+import { ADDRESS_TEXT, formatPostcode, hasAddress, isUkPostcode } from '../logic/personalAddress';
 import { type Settings, type SettingsSection, useSettings } from '../state/settings';
 import type { TabParams } from '../../App';
 import { APP_VERSION } from './InfoScreen';
@@ -26,14 +27,51 @@ export function AccountScreen({ navigation }: Props) {
   const { settings, update, palette } = useSettings();
   const [name, setName] = useState(settings.userName);
   const [email, setEmail] = useState(settings.userEmail);
+  const [line1, setLine1] = useState(settings.addressLine1);
+  const [line2, setLine2] = useState(settings.addressLine2);
+  const [town, setTown] = useState(settings.addressTown);
+  const [county, setCounty] = useState(settings.addressCounty);
+  const [postcode, setPostcode] = useState(settings.addressPostcode);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   // Settings load from storage after the first render, so copy them into the inputs once.
   useEffect(() => {
     setName(settings.userName);
     setEmail(settings.userEmail);
-  }, [settings.userName, settings.userEmail]);
+    setLine1(settings.addressLine1);
+    setLine2(settings.addressLine2);
+    setTown(settings.addressTown);
+    setCounty(settings.addressCounty);
+    setPostcode(settings.addressPostcode);
+  }, [
+    settings.userName,
+    settings.userEmail,
+    settings.addressLine1,
+    settings.addressLine2,
+    settings.addressTown,
+    settings.addressCounty,
+    settings.addressPostcode,
+  ]);
 
   const save = () => update({ userName: name.trim(), userEmail: email.trim() });
+  const saveAddress = () => {
+    const pc = formatPostcode(postcode);
+    setPostcode(pc);
+    update({
+      addressLine1: line1.trim(),
+      addressLine2: line2.trim(),
+      addressTown: town.trim(),
+      addressCounty: county.trim(),
+      addressPostcode: pc,
+    });
+  };
+  const clearAddress = () => {
+    if (!confirmClear) return setConfirmClear(true);
+    setConfirmClear(false);
+    update({ addressLine1: '', addressLine2: '', addressTown: '', addressCounty: '', addressPostcode: '' });
+  };
+  const postcodeBad = postcode.trim() !== '' && !isUkPostcode(postcode);
+  const filled = hasAddress({ line1, line2, town, county, postcode });
   const open = (section: SettingsSection) => navigation.navigate('Settings', { section });
 
   const input = [styles.input, { color: palette.text }];
@@ -73,10 +111,66 @@ export function AccountScreen({ navigation }: Props) {
               style={input}
             />
           </View>
+          {(
+            [
+              ['Address line 1', line1, setLine1, ADDRESS_TEXT.line1Hint, 'street-address', 'words'],
+              ['Address line 2 (optional)', line2, setLine2, ADDRESS_TEXT.line2Hint, 'off', 'words'],
+              ['Town or city', town, setTown, ADDRESS_TEXT.townHint, 'off', 'words'],
+              ['County (optional)', county, setCounty, ADDRESS_TEXT.countyHint, 'off', 'words'],
+            ] as const
+          ).map(([label, value, setter, hint, , caps]) => (
+            <View key={label} style={styles.field}>
+              <Text style={[styles.fieldLabel, { color: palette.textMuted }]}>{label}</Text>
+              <TextInput
+                accessibilityLabel={label}
+                value={value}
+                onChangeText={setter}
+                onBlur={saveAddress}
+                placeholder={hint}
+                placeholderTextColor={palette.textMuted}
+                autoCapitalize={caps}
+                style={input}
+              />
+            </View>
+          ))}
+          <View style={styles.field}>
+            <Text style={[styles.fieldLabel, { color: palette.textMuted }]}>Postcode</Text>
+            <TextInput
+              accessibilityLabel="Postcode"
+              value={postcode}
+              onChangeText={setPostcode}
+              onBlur={saveAddress}
+              placeholder={ADDRESS_TEXT.postcodeHint}
+              placeholderTextColor={palette.textMuted}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              style={input}
+            />
+            {postcodeBad ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: palette.danger, fontSize: 13, paddingBottom: 6 }}>
+                {ADDRESS_TEXT.postcodeBad}
+              </Text>
+            ) : null}
+          </View>
         </Group>
         <Body muted style={{ fontSize: 13 }}>
-          VERDE has no sign-in, so your name and email stay on this phone. The name is used for the greeting on Profile.
+          VERDE has no sign-in, so your name, email and address stay on this phone. The name is used for the greeting on Profile.
         </Body>
+        <Body muted style={{ fontSize: 13 }}>
+          {ADDRESS_TEXT.privacy}
+        </Body>
+        {filled ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={confirmClear ? ADDRESS_TEXT.clearConfirm : ADDRESS_TEXT.clear}
+            onPress={clearAddress}
+            hitSlop={8}
+          >
+            <Text style={{ color: palette.danger, fontSize: 14, fontWeight: '700' }}>
+              {confirmClear ? ADDRESS_TEXT.clearConfirm : ADDRESS_TEXT.clear}
+            </Text>
+          </Pressable>
+        ) : null}
 
         <SectionTitle>Settings</SectionTitle>
         <Group>

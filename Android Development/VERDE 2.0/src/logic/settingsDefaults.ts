@@ -22,6 +22,11 @@ export interface Settings {
   phoneStopped: boolean; // true after Stop on the notification: Llama stays off on this phone until you start it again
   userName: string; // shown in the Profile greeting. Kept on this phone only
   userEmail: string; // optional, kept on this phone only
+  addressLine1: string; // the person's address, kept on this phone only. Nothing sends it anywhere
+  addressLine2: string;
+  addressTown: string;
+  addressCounty: string;
+  addressPostcode: string; // saved in the form CB1 1AA
   switchboardAddress: string; // Verde's cloud switchboard, e.g. verde-switchboard.something.workers.dev. Typed on the phone, never in the repo
   switchboardKey: string; // this phone's key to the switchboard. Typed on the phone, never in the repo
   verdeWhatsApp: string; // Verde's WhatsApp number as digits with the country code (447...). Typed on the phone, never in the repo
@@ -43,6 +48,11 @@ export const DEFAULTS: Settings = {
   phoneStopped: false,
   userName: '',
   userEmail: '',
+  addressLine1: '',
+  addressLine2: '',
+  addressTown: '',
+  addressCounty: '',
+  addressPostcode: '',
   switchboardAddress: '',
   switchboardKey: '',
   verdeWhatsApp: '',

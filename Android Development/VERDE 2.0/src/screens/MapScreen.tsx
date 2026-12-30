@@ -6,10 +6,12 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandHeader } from '../components/BrandHeader';
-import { Body, Button, Card, Chip, Screen } from '../components/ui';
+import { Body, Button, Card, Screen } from '../components/ui';
+import { Icon } from '../components/Icon';
 import { distanceMetres, formatDistance, type LatLon, walkText } from '../logic/geo';
 import { getMapData } from '../logic/cambridgeMap';
-import { binMatchesChip, type Chip as ChipId, type MapBin, type MapData } from '../logic/mapData';
+import { type Chip as ChipId, type MapBin, type MapData } from '../logic/mapData';
+import { buttonText, isFiltered, matchesFilter } from '../logic/mapFilters';
 import { fitView, clampZoom } from '../logic/mapView';
 import {
   accessText,
@@ -26,19 +28,13 @@ import { describeBenchmark, routeBenchmark } from '../logic/routeBenchmark';
 import { nearestBins, pathCoordinates, shortestPath, snapToGraph } from '../logic/routing';
 import { afterAsk, firstStep, judgePosition, LOCATION_TEXT } from '../logic/locationFlow';
 import { askPermission, currentPosition, locationAvailable, locationIsPretend, permissionNow } from '../map/location';
+import { MapFilterPanel } from '../map/MapFilterPanel';
 import { MapCanvas, type MapMode, type RouteLine } from '../map/MapCanvas';
 import { loadLastSpot, saveLastSpot } from '../map/lastSpot';
 import { MAX_ZOOM, MIN_ZOOM, START_CENTRE, START_ZOOM } from '../map/config';
 import { pinColour } from '../map/pinColour';
 import { useSettings } from '../state/settings';
 import type { TabParams } from '../../App';
-
-const CHIPS: { id: ChipId; label: string }[] = [
-  { id: 'recycling', label: 'Recycling' },
-  { id: 'glass', label: 'Glass' },
-  { id: 'batteries', label: 'Batteries' },
-  { id: 'textiles', label: 'Textiles' },
-];
 
 /** How many map pictures can fail in a row before we switch to the offline street lines. */
 const TILE_ERRORS_BEFORE_LINES = 4;
@@ -102,6 +98,8 @@ function MapBody({
 }) {
   const graph = data.graph;
   const [chip, setChip] = useState<ChipId>('recycling');
+  const [publicOnly, setPublicOnly] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [mode, setMode] = useState<MapMode>('map');
   const [centre, setCentre] = useState<LatLon>({ lat: START_CENTRE.lat, lon: START_CENTRE.lon });
   const [zoom, setZoom] = useState(START_ZOOM);
@@ -130,6 +128,7 @@ function MapBody({
   useEffect(() => {
     if (!wantedChip) return;
     setChip(wantedChip);
+    setPublicOnly(false);
     setRouteOn(false);
     setSelectedId(null);
     setNotice(null);
@@ -159,15 +158,15 @@ function MapBody({
     if (me) saveLastSpot(me);
   }, [me]);
 
-  const shown = useMemo(() => data.bins.filter((b) => binMatchesChip(b, chip)), [data.bins, chip]);
+  const shown = useMemo(() => data.bins.filter((b) => matchesFilter(b, chip, publicOnly)), [data.bins, chip, publicOnly]);
   const selected: MapBin | null = useMemo(() => shown.find((b) => b.id === selectedId) ?? null, [shown, selectedId]);
 
   const meSnap = useMemo(() => (me ? snapToGraph(graph, me.lat, me.lon) : null), [graph, me]);
 
   const nearest = useMemo(() => {
     if (!meSnap) return [];
-    return nearestBins(graph, meSnap.node, data.bins, (b) => binMatchesChip(b, chip), 3, meSnap.metres);
-  }, [graph, data.bins, chip, meSnap]);
+    return nearestBins(graph, meSnap.node, data.bins, (b) => matchesFilter(b, chip, publicOnly), 3, meSnap.metres);
+  }, [graph, data.bins, chip, publicOnly, meSnap]);
 
   // Walking distance and route to the chosen bin. In development builds it also logs how long A* and Dijkstra took.
   const info = useMemo(() => {
@@ -235,7 +234,7 @@ function MapBody({
   function chooseChip(next: ChipId) {
     setChip(next);
     setRouteOn(false);
-    const stillThere = selected && binMatchesChip(selected, next);
+    const stillThere = selected && matchesFilter(selected, next, publicOnly);
     if (!stillThere) setSelectedId(null);
   }
 
@@ -314,12 +313,6 @@ function MapBody({
       <View style={styles.pad}>
         <BrandHeader title="Map" subtitle="Recycling points near you" />
       </View>
-      <View style={styles.chips}>
-        {CHIPS.map((c) => (
-          <Chip key={c.id} label={c.label} selected={chip === c.id} onPress={() => chooseChip(c.id)} />
-        ))}
-      </View>
-
       <View style={styles.mapWrap}>
         <MapCanvas
           centre={centre}
@@ -338,6 +331,26 @@ function MapBody({
           onTileError={tileFailed}
           onTileOk={() => (tileErrors.current = 0)}
         >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${buttonText(chip, publicOnly)}. Opens the filter.`}
+            onPress={() => setFilterOpen(true)}
+            style={[
+              styles.filterBtn,
+              {
+                backgroundColor: isFiltered(chip, publicOnly) ? palette.accent : palette.surface,
+                borderColor: isFiltered(chip, publicOnly) ? palette.accent : palette.border,
+              },
+            ]}
+          >
+            <Icon name="list" size={16} color={isFiltered(chip, publicOnly) ? palette.onAccent : palette.text} />
+            <Text
+              numberOfLines={1}
+              style={{ color: isFiltered(chip, publicOnly) ? palette.onAccent : palette.text, fontWeight: '700', fontSize: 13, flexShrink: 1 }}
+            >
+              {buttonText(chip, publicOnly)}
+            </Text>
+          </Pressable>
           <View style={styles.modeSwitch}>
             {small('Map', mode === 'map', () => {
               tileErrors.current = 0;
@@ -373,6 +386,20 @@ function MapBody({
           </Pressable>
         </MapCanvas>
       </View>
+
+      <MapFilterPanel
+        visible={filterOpen}
+        bins={data.bins}
+        chip={chip}
+        publicOnly={publicOnly}
+        onChip={chooseChip}
+        onPublicOnly={setPublicOnly}
+        onReset={() => {
+          chooseChip('recycling');
+          setPublicOnly(false);
+        }}
+        onClose={() => setFilterOpen(false)}
+      />
 
       <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent}>
         {notice ? (
@@ -489,7 +516,6 @@ function MapBody({
 
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: 20, paddingTop: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, paddingVertical: 10 },
   mapWrap: { flex: 1, minHeight: 260 },
   panel: { maxHeight: '42%' },
   panelContent: { padding: 16, gap: 12, paddingBottom: 24 },
@@ -499,7 +525,8 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   dot: { width: 14, height: 14, borderRadius: 7 },
-  modeSwitch: { position: 'absolute', top: 10, right: 10, flexDirection: 'row', gap: 6 },
+  modeSwitch: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 6 },
+  filterBtn: { position: 'absolute', top: 10, right: 10, maxWidth: 210, minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   seg: { minHeight: 34, paddingHorizontal: 14, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   zoom: { position: 'absolute', right: 10, bottom: 34, gap: 8 },
   zoomBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
