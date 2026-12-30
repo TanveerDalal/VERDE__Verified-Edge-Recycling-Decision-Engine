@@ -118,7 +118,6 @@ After a scan, the Pi also keeps ready-made explanations for the common items, so
 | [`Pi`](Pi) | The Raspberry Pi servers, the checked knowledge file and their tests |
 | [`Switchboard`](Switchboard) | The Cloudflare Worker that sits in front of WhatsApp |
 | [`Analysis`](Analysis) | The dataset and model notebooks |
-| [`benchmarks`](benchmarks) | Speed and accuracy measurements |
 | [`models`](models) | Model files and export notes |
 | [`design`](design) | The design concept and screens |
 | [`Docs`](Docs) | Architecture notes and the project log |
