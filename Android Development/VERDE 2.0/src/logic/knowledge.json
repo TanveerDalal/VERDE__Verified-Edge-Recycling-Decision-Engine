@@ -1,6 +1,6 @@
 {
- "version": 1,
- "note": "Checked UK household recycling facts for VERDE. Written from general UK guidance (WRAP / Recycle Now / council A-Z lists). Rules vary by council, so each answer says so where it matters. Keep Pi/knowledge_uk.json and VERDE 2.0/src/logic/knowledge.json identical.",
+ "version": 2,
+ "note": "Checked UK household recycling facts for VERDE. Written from general UK guidance (WRAP / Recycle Now / GOV.UK Simpler Recycling / council A-Z lists), with the Greater Cambridge Shared Waste Service rules checked on cambridge.gov.uk where they differ. Rules vary by council, so each answer says so where it matters. Keep Pi/knowledge_uk.json and VERDE 2.0/src/logic/knowledge.json identical.",
  "items": [
   {
    "id": "plastic_bottle",
@@ -36,7 +36,7 @@
     "plastic tub",
     "plastic pot"
    ],
-   "answer": "Scrape out the food, give it a quick rinse and peel off any film lid. Most councils take pots, tubs and trays, but black plastic and greasy takeaway boxes are often refused, so check your council's list."
+   "answer": "Scrape out the food, give it a quick rinse and peel off any film lid. Most councils take pots, tubs and trays, but black plastic and greasy takeaway boxes are often refused, so check your council's list. If a tray has an absorbent pad, the pad goes in general waste."
   },
   {
    "id": "soft_plastic",
@@ -53,9 +53,23 @@
     "wrapper",
     "bread bag",
     "sweet wrapper",
-    "plastic wrapper"
+    "plastic wrapper",
+    "pouch",
+    "food pouch",
+    "baby food pouch",
+    "pet food pouch",
+    "cat food pouch",
+    "dog food pouch",
+    "sachet",
+    "sandwich bag",
+    "freezer bag",
+    "chocolate wrapper",
+    "biscuit wrapper",
+    "cereal bag",
+    "cheese packet",
+    "sweet packet"
    ],
-   "answer": "Soft plastic doesn't go in most kerbside recycling bins. Keep it clean and dry and take it to a supermarket soft-plastic drop-off point. A growing number of councils collect it too, so check yours. If neither is possible, it goes in general waste."
+   "answer": "Soft plastic is the trickiest one, and it depends on your council. In Greater Cambridge, plastic bags, bread bags, cling film and wrappers go in the blue bin as long as they are clean, dry and have no shiny foil-like layer inside. Crisp packets and foil pouches don't, so take those to a supermarket soft-plastic drop-off point (the Co-op scheme takes them) or use general waste. Elsewhere, soft plastic often isn't collected yet, so check your council."
   },
   {
    "id": "glass_container",
@@ -72,7 +86,7 @@
     "sauce jar",
     "glass milk bottle"
    ],
-   "answer": "Empty and rinse it, and take the lid off. Labels can stay on. Only bottles and jars go in the glass bin, and some councils ask you to sort clear, green and brown glass."
+   "answer": "Empty and rinse it, and take the lid off. Labels can stay on. Only bottles and jars go in the glass bin, and some councils ask you to sort clear, green and brown glass. In Greater Cambridge your blue bin takes bottles and jars with the rest of your recycling."
   },
   {
    "id": "glass_not",
@@ -127,7 +141,11 @@
     "can of",
     "food can",
     "aluminium can",
-    "aluminum can"
+    "aluminum can",
+    "tin of",
+    "biscuit tin",
+    "sweet tin",
+    "chocolate tin"
    ],
    "answer": "Empty and rinse it. The label can stay on, and it's fine to squash it. Metal can be recycled again and again, so cans and tins are some of the most useful things to recycle."
   },
@@ -169,7 +187,12 @@
     "cereal box",
     "delivery box",
     "shoe box",
-    "brown box"
+    "brown box",
+    "toilet roll tube",
+    "loo roll tube",
+    "kitchen roll tube",
+    "cardboard tube",
+    "amazon box"
    ],
    "answer": "Flatten it and take off tape, labels and any plastic packaging. Keep it dry, because wet or greasy card spoils the paper in the load. Very large boxes may need cutting up to fit, or can go to your recycling centre."
   },
@@ -244,7 +267,7 @@
     "paper napkin",
     "toilet roll"
    ],
-   "answer": "Used tissues and paper towels are too dirty, and their fibres too short, to be recycled again. Plain ones that haven't touched chemicals or grease can go in a home compost bin. Cardboard tubes from toilet roll can go in your paper and card recycling."
+   "answer": "Used tissues and paper towels are too dirty, and their fibres too short, to be recycled again. Plain ones that haven't touched chemicals or grease can go in a home compost bin. Cardboard tubes from toilet roll can go in your paper and card recycling. In Greater Cambridge, used paper tissues can go in the green bin."
   },
   {
    "id": "wipes",
@@ -297,7 +320,27 @@
     "cooked food",
     "food waste",
     "leftovers",
-    "leftover food"
+    "leftover food",
+    "pet food",
+    "dog food",
+    "cat food",
+    "cheese",
+    "egg",
+    "onion",
+    "carrot",
+    "potato",
+    "salad",
+    "coffee",
+    "tea leaves",
+    "food scraps",
+    "plate scrapings",
+    "spoiled food",
+    "mouldy food",
+    "rotten food",
+    "out of date food",
+    "caddy liner",
+    "food caddy",
+    "kitchen caddy"
    ],
    "answer": "Put it in your food caddy, lined with a compostable liner if your council allows, or newspaper, never an ordinary plastic bag. Cooked food, meat, bones, peelings, tea bags and coffee grounds are usually all accepted. Keep packaging and liquids out. If you have no food collection, ask your council or compost at home."
   },
@@ -343,7 +386,28 @@
     "coat",
     "trainers",
     "shoes",
-    "boots"
+    "boots",
+    "underwear",
+    "bra",
+    "tights",
+    "scarf",
+    "hat",
+    "gloves",
+    "handbag",
+    "belt",
+    "dress",
+    "trousers",
+    "pyjamas",
+    "skirt",
+    "leggings",
+    "hoodie",
+    "sweater",
+    "school uniform",
+    "uniform",
+    "bed sheet",
+    "bed linen",
+    "pillowcase",
+    "duvet cover"
    ],
    "answer": "Not for your recycling bin. Wearable items can go to a charity shop or clothes bank. Worn-out clothes, bedding and towels can often go in a textile bank too, if they are bagged, clean and dry. Some councils now collect textiles from your doorstep, so check yours."
   },
@@ -383,7 +447,35 @@
     "power bank",
     "ipad",
     "mobile phone",
-    "mobile"
+    "mobile",
+    "hairdryer",
+    "hair dryer",
+    "hair straightener",
+    "straighteners",
+    "microwave",
+    "blender",
+    "vacuum cleaner",
+    "hoover",
+    "speaker",
+    "radio",
+    "torch",
+    "kindle",
+    "smart watch",
+    "smartwatch",
+    "electric toothbrush",
+    "electric razor",
+    "shaver",
+    "printer",
+    "monitor",
+    "computer",
+    "keyboard",
+    "router",
+    "earbuds",
+    "airpods",
+    "tablet computer",
+    "game console",
+    "extension lead",
+    "plug"
    ],
    "answer": "Anything with a plug or a battery shouldn't go in any bin. Take it to your household recycling centre or a shop's take-back point; shops that sell electricals have to take back a similar old item. Wipe personal data from phones and laptops first, and think about donating or selling working ones."
   },
@@ -454,7 +546,15 @@
     "pesticide",
     "engine oil",
     "motor oil",
-    "weedkiller"
+    "weedkiller",
+    "nail polish",
+    "nail varnish",
+    "petrol",
+    "diesel",
+    "antifreeze",
+    "brake fluid",
+    "lighter fluid",
+    "paint tin"
    ],
    "answer": "Never pour these down a drain or put them in a bin. Take leftovers to your household recycling centre, or give usable paint to a community reuse scheme. Keep them in their original labelled container."
   },
@@ -556,12 +656,10 @@
   },
   {
    "id": "toothbrush",
-   "name": "Toothbrushes and toothpaste tubes",
+   "name": "Toothbrushes and pens",
    "bin": "general",
    "keys": [
     "toothbrush",
-    "toothpaste",
-    "razor",
     "pen",
     "pens"
    ],
@@ -579,6 +677,608 @@
     "bottle top"
    ],
    "answer": "Plastic lids usually go back on their plastic bottle before recycling. Metal lids from jars can go in with metal recycling, and glass jars should have their lid taken off. Large plastic lids, like those on peanut butter jars, are often refused, so check your council."
+  },
+  {
+   "id": "pet_waste",
+   "name": "Cat litter and pet waste",
+   "bin": "general",
+   "keys": [
+    "cat litter",
+    "litter",
+    "dog poo",
+    "dog poop",
+    "dog waste",
+    "pet waste",
+    "cat poo",
+    "animal bedding",
+    "poo bag"
+   ],
+   "answer": "Scoop it, tie it in a bag (double-bag it if you can) and put it in your general waste bin. Cat litter and dog poo can't be recycled or composted, even if the litter is labelled biodegradable, so keep it out of the green bin and the food caddy. When you're out walking, a dog waste bin or any litter bin is fine.",
+   "source": "Greater Cambridge green bin rules; Lincolnshire and Nottinghamshire councils"
+  },
+  {
+   "id": "black_plastic",
+   "name": "Black plastic trays and tubs",
+   "bin": "general",
+   "keys": [
+    "black plastic",
+    "black tray",
+    "black plastic tray",
+    "black tub",
+    "black ready meal tray",
+    "black food tray"
+   ],
+   "answer": "Black plastic is a known problem: the machines that sort recycling can't see it, so many councils refuse black trays and pots. Some do take it, so check your council's list. If yours isn't clear, general waste is safer than spoiling a whole load of recycling.",
+   "source": "Recycle Now / council A-Z lists (Notts, Worcestershire); Greater Cambridge A-Z flags the black plastic issue"
+  },
+  {
+   "id": "toothpaste_tube",
+   "name": "Toothpaste and squeezy tubes",
+   "bin": "special",
+   "keys": [
+    "toothpaste",
+    "toothpaste tube",
+    "squeezy tube",
+    "hand cream tube",
+    "cream tube",
+    "plastic tube"
+   ],
+   "answer": "Squeezy tubes are made of mixed plastic and metal layers, so a lot of councils can't take them at home yet. In Greater Cambridge, take them to a Recycle at Boots box. Some councils are starting to accept plastic tubes in mixed recycling under England's new Simpler Recycling rules, so check yours. Pump-style tubes are easier, and the cardboard box always goes in paper and card.",
+   "source": "Cambridge City Council plastic page; Recycle Now plastic tubes; GOV.UK Simpler Recycling"
+  },
+  {
+   "id": "blister_packs",
+   "name": "Tablet blister packs",
+   "bin": "general",
+   "keys": [
+    "blister pack",
+    "tablet packet",
+    "pill packet",
+    "pill blister",
+    "foil strip"
+   ],
+   "answer": "Empty blister packs can't be recycled at home, because the foil and plastic are stuck together. Put them in general waste, or ask your pharmacy, since a few (some Superdrug pharmacies, for example) take them back. Unused or out-of-date tablets themselves go back to a pharmacy.",
+   "source": "Somerset and Worcestershire council A-Z; Islington"
+  },
+  {
+   "id": "spray_bottle",
+   "name": "Trigger spray bottles",
+   "bin": "recycling",
+   "keys": [
+    "trigger spray",
+    "spray trigger",
+    "spray bottle",
+    "trigger bottle",
+    "cleaning spray"
+   ],
+   "answer": "Rinse it out, then put the trigger back on the bottle and recycle the whole thing. Greater Cambridge asks for the spray trigger to stay on the bottle, not go in loose. Make sure it's empty first.",
+   "source": "Cambridge City Council plastic page"
+  },
+  {
+   "id": "soap_pump",
+   "name": "Soap pumps and dispenser tops",
+   "bin": "general",
+   "keys": [
+    "soap pump",
+    "pump dispenser",
+    "hand soap",
+    "pump bottle",
+    "pump top",
+    "lotion pump",
+    "pump action"
+   ],
+   "answer": "Recycle the bottle, but the pump usually goes in general waste because of the metal spring inside. That is the rule in Greater Cambridge. Some councils now accept pumps left on the bottle, and the Recycle at Boots scheme takes hard-to-recycle beauty packaging, so check yours.",
+   "source": "Cambridge City Council plastic page; Nottinghamshire council; Recycle at Boots"
+  },
+  {
+   "id": "padded_envelope",
+   "name": "Padded and bubble envelopes",
+   "bin": "general",
+   "keys": [
+    "padded envelope",
+    "jiffy bag",
+    "bubble envelope",
+    "bubble mailer",
+    "padded bag"
+   ],
+   "answer": "Padded and bubble-lined envelopes are mixed materials, so most councils want them in general waste. Reuse them for your own post first. Plain paper envelopes, even with a plastic window, are fine in paper recycling.",
+   "source": "Highland Council; Restore; Recycle Now paper"
+  },
+  {
+   "id": "baking_paper",
+   "name": "Baking paper and greaseproof paper",
+   "bin": "general",
+   "keys": [
+    "baking paper",
+    "greaseproof",
+    "greaseproof paper",
+    "baking parchment",
+    "parchment paper",
+    "baking sheet paper"
+   ],
+   "answer": "Baking paper and greaseproof paper have a coating and are usually greasy, so they can't go in paper recycling. Reuse the sheet once or twice, then put it in general waste.",
+   "source": "Recycle Now paper"
+  },
+  {
+   "id": "coated_paper",
+   "name": "Laminated, waxed and photo paper",
+   "bin": "general",
+   "keys": [
+    "laminated",
+    "laminated paper",
+    "waxed paper",
+    "wax paper",
+    "photo paper",
+    "photographic paper",
+    "photographs"
+   ],
+   "answer": "Laminated, waxed and photo paper have a plastic or wax coating that can't be separated from the paper, so they don't go in paper recycling. Put them in general waste. Plain paper and card are fine.",
+   "source": "Restore; Islington; Recycle Now paper"
+  },
+  {
+   "id": "books",
+   "name": "Books",
+   "bin": "special",
+   "keys": [
+    "book",
+    "paperback",
+    "hardback",
+    "hardback book",
+    "novel",
+    "textbook"
+   ],
+   "answer": "If a book is in decent shape, take it to a charity shop or book bank, or sell or swap it. Worn paperbacks can go in paper recycling in many areas, but hardbacks usually can't, so check your council.",
+   "source": "Highland Council; general UK guidance"
+  },
+  {
+   "id": "christmas_lights",
+   "name": "Fairy lights and Christmas lights",
+   "bin": "special",
+   "keys": [
+    "fairy lights",
+    "christmas lights",
+    "string lights",
+    "tree lights",
+    "light chain"
+   ],
+   "answer": "Anything with a plug or batteries counts as electrical waste and doesn't go in any bin. Take your lights to your household recycling centre or a small-electricals drop-off point. If they still work, pass them on or donate them.",
+   "source": "Harrow, Newham, Biffa; Recycle Now"
+  },
+  {
+   "id": "artificial_tree",
+   "name": "Artificial Christmas trees",
+   "bin": "special",
+   "keys": [
+    "artificial tree",
+    "artificial christmas tree",
+    "fake christmas tree",
+    "fake tree",
+    "plastic christmas tree"
+   ],
+   "answer": "Artificial trees are mixed plastic and metal, so they can't be recycled. Keep yours and reuse it for as many years as you can, or give it to a charity shop or care home if it's still in good shape. A broken one goes to your household recycling centre.",
+   "source": "Recycle Now Christmas guide; Waverley and Leicestershire councils"
+  },
+  {
+   "id": "christmas_cracker",
+   "name": "Christmas crackers",
+   "bin": "recycling",
+   "keys": [
+    "christmas cracker",
+    "cracker tube",
+    "cracker snap",
+    "party popper"
+   ],
+   "answer": "The cardboard tube and plain paper from a cracker can be recycled, as long as there's no foil or glitter on them. The snap, plastic toy and any shiny or glittery bits go in general waste.",
+   "source": "Lincolnshire and Maidstone councils; Recycle Now"
+  },
+  {
+   "id": "decorations",
+   "name": "Baubles, tinsel and decorations",
+   "bin": "general",
+   "keys": [
+    "bauble",
+    "tinsel",
+    "christmas decoration",
+    "decorations"
+   ],
+   "answer": "Baubles, tinsel and most decorations can't be recycled at home. Keep them for next year or donate them, and put broken ones in general waste. Plug-in or battery decorations count as electricals, so take those to a recycling centre instead.",
+   "source": "Maidstone council; Newham council"
+  },
+  {
+   "id": "gas_bottle",
+   "name": "Gas bottles and canisters",
+   "bin": "special",
+   "keys": [
+    "gas bottle",
+    "gas canister",
+    "gas cylinder",
+    "camping gas",
+    "helium canister",
+    "helium cylinder",
+    "calor gas",
+    "propane",
+    "butane"
+   ],
+   "answer": "Never put gas bottles or canisters in any bin, because they can explode. LPG and camping gas bottles belong to the supplier, so take them back to them. Some household recycling centres accept small empty ones, sometimes for a fee, so check yours first.",
+   "source": "Cheshire West, Derbyshire, BCP and Dorset councils"
+  },
+  {
+   "id": "fire_extinguisher",
+   "name": "Fire extinguishers",
+   "bin": "special",
+   "keys": [
+    "fire extinguisher",
+    "extinguisher"
+   ],
+   "answer": "Never put it in a bin. Ask the maker or the shop you bought it from if they'll take it back. Some household recycling centres accept small domestic ones (often up to 1 or 2 kg), sometimes for a fee, so call before you go.",
+   "source": "Derbyshire, Staffordshire and North Northants councils"
+  },
+  {
+   "id": "smoke_alarm",
+   "name": "Smoke alarms",
+   "bin": "special",
+   "keys": [
+    "smoke alarm",
+    "smoke detector",
+    "carbon monoxide alarm",
+    "fire alarm"
+   ],
+   "answer": "Treat a smoke alarm as electrical waste: take it to your household recycling centre or a small-electricals drop-off point, never in the bin. Take the battery out if it comes out easily, and don't pull the alarm apart.",
+   "source": "General UK WEEE guidance"
+  },
+  {
+   "id": "tyres",
+   "name": "Tyres",
+   "bin": "special",
+   "keys": [
+    "tyre",
+    "car tyre",
+    "bike tyre",
+    "bicycle tyre"
+   ],
+   "answer": "Tyres don't go in any bin and many recycling centres refuse them. The garage or tyre fitter that fits your new ones should take the old ones away. A few centres accept them for a fee, and bicycle tyres are usually fine, so check yours.",
+   "source": "Cheshire West, Central Bedfordshire and Dorset councils"
+  },
+  {
+   "id": "asbestos",
+   "name": "Asbestos",
+   "bin": "special",
+   "keys": [
+    "asbestos",
+    "artex",
+    "corrugated roof"
+   ],
+   "answer": "Don't touch, drill, sand or break it, and never put it in any bin. Use a licensed asbestos removal firm, and look at the Health and Safety Executive (HSE) website for advice. Household recycling centres usually can't take it, though a few accept small, double-bagged amounts with a permit.",
+   "source": "Cheshire West, Buckinghamshire councils; HSE"
+  },
+  {
+   "id": "rubble_soil",
+   "name": "Rubble, soil and plasterboard",
+   "bin": "special",
+   "keys": [
+    "rubble",
+    "brick",
+    "bricks",
+    "garden soil",
+    "potting soil",
+    "topsoil",
+    "top soil",
+    "plant soil",
+    "turf",
+    "paving",
+    "plasterboard",
+    "concrete",
+    "stones"
+   ],
+   "answer": "These are too heavy for your black, blue or green bin, and Greater Cambridge doesn't take them in any of them. Take small amounts to a household recycling centre (DIY waste may need a permit or a fee), or hire a skip or a licensed waste carrier for bigger jobs.",
+   "source": "Cambridge City Council what-goes-in-which-bin; Buckinghamshire council"
+  },
+  {
+   "id": "cd_dvd",
+   "name": "CDs, DVDs and tapes",
+   "bin": "general",
+   "keys": [
+    "cd",
+    "dvd",
+    "blu ray",
+    "bluray",
+    "cassette",
+    "video tape",
+    "vhs",
+    "cd case",
+    "dvd case"
+   ],
+   "answer": "CDs, DVDs and their plastic cases don't go in mixed recycling. Sell, donate or swap them if you can. Otherwise they go in general waste, or in a collection point at your recycling centre if there is one. Card sleeves and paper booklets can go in paper recycling.",
+   "source": "Richmond and Islington councils"
+  },
+  {
+   "id": "toys",
+   "name": "Toys",
+   "bin": "special",
+   "keys": [
+    "toy",
+    "plastic toy",
+    "lego",
+    "teddy",
+    "soft toy",
+    "cuddly toy",
+    "stuffed toy"
+   ],
+   "answer": "Toys in good shape are best given to a charity shop or passed on. Hard plastic toys aren't packaging, so they don't go in your blue bin; check your household recycling centre. Take the batteries out first, and treat toys that need batteries or a plug as electricals. Some textile banks take clean soft toys, but not all, so check the sign on the bank.",
+   "source": "Cambridge City Council plastic page; Zero Waste Scotland; North Ayrshire"
+  },
+  {
+   "id": "pillows_duvets",
+   "name": "Duvets, pillows and cushions",
+   "bin": "special",
+   "keys": [
+    "duvet",
+    "pillow",
+    "cushion",
+    "sleeping bag",
+    "quilt",
+    "mattress topper"
+   ],
+   "answer": "Duvets, pillows and cushions usually can't go in the textile bank or your recycling. If they're clean, a dog rescue or animal charity may take them, and Dunelm takes clean bedding back in some stores. Otherwise they go to general waste or your recycling centre. Sheets, pillowcases and duvet covers can go in the textile bank.",
+   "source": "Warwickshire, Worcestershire, Camden and Islington councils; Recycle Now (Dunelm)"
+  },
+  {
+   "id": "gloves_masks",
+   "name": "Disposable gloves and face masks",
+   "bin": "general",
+   "keys": [
+    "disposable glove",
+    "rubber glove",
+    "latex glove",
+    "face mask",
+    "facemask",
+    "surgical mask",
+    "ppe"
+   ],
+   "answer": "Disposable gloves and face masks can't be recycled, and they don't go in the textile bank. Tie them in a bag and put them in general waste. Snip the ear loops of masks first so wildlife can't get tangled.",
+   "source": "North Yorkshire and West Sussex councils"
+  },
+  {
+   "id": "ink_cartridges",
+   "name": "Printer ink and toner cartridges",
+   "bin": "special",
+   "keys": [
+    "ink cartridge",
+    "printer ink",
+    "toner",
+    "toner cartridge",
+    "printer cartridge",
+    "cartridge"
+   ],
+   "answer": "Ink and toner cartridges don't go in your bins. Many printer makers and office or stationery shops run free take-back schemes, and some charities collect them, so check the box or the maker's website. Keep them in a bag until you drop them off.",
+   "source": "General UK guidance (manufacturer take-back)"
+  },
+  {
+   "id": "plant_pots",
+   "name": "Plastic plant pots",
+   "bin": "general",
+   "keys": [
+    "plant pot",
+    "plastic plant pot",
+    "plant tray",
+    "seed tray",
+    "garden pot"
+   ],
+   "answer": "Plastic plant pots are often not accepted at the kerbside, and black ones are the hardest of all. Reuse them, or take them back to a garden centre that has a collection point. If neither works, general waste is the safe choice. Check your council's list.",
+   "source": "Rother and other council A-Z lists"
+  },
+  {
+   "id": "metal_scrap",
+   "name": "Pans, cutlery, tools and scrap metal",
+   "bin": "special",
+   "keys": [
+    "frying pan",
+    "saucepan",
+    "pan",
+    "cutlery",
+    "knife",
+    "scissors",
+    "scrap metal",
+    "tool",
+    "spanner",
+    "baking tray",
+    "roasting tin"
+   ],
+   "answer": "Pans, cutlery, tools and other scrap metal aren't packaging, so they don't go in your mixed recycling bin. If they still work, donate them. Otherwise take them to the scrap metal area at your household recycling centre. Wrap knives and blades in card or paper first.",
+   "source": "General UK guidance; Cambridge City Council what-goes-in-which-bin"
+  },
+  {
+   "id": "coat_hangers",
+   "name": "Coat hangers",
+   "bin": "general",
+   "keys": [
+    "coat hanger",
+    "clothes hanger",
+    "plastic hanger",
+    "wire hanger",
+    "hanger"
+   ],
+   "answer": "Plastic coat hangers can't go in kerbside recycling. Offer them to a charity shop, dry cleaner or clothes shop, since they often reuse them. Broken ones go in general waste. Wooden hangers can be reused or taken to the wood area at your recycling centre.",
+   "source": "Islington and Somerset councils"
+  },
+  {
+   "id": "cigarettes_ash",
+   "name": "Cigarette butts and ash",
+   "bin": "general",
+   "keys": [
+    "cigarette",
+    "cigarette butt",
+    "cigar",
+    "ash",
+    "ashes",
+    "barbecue ash",
+    "bbq ash",
+    "fire ash"
+   ],
+   "answer": "Put cigarettes out completely and bin them in general waste, never in recycling, the food caddy or a drain. Let barbecue and fire ash go fully cold, then bag it for general waste; Greater Cambridge asks you to bag loose ash. Hot ash can start a fire in the bin or the lorry.",
+   "source": "Cambridge City Council what-goes-in-which-bin; Edinburgh council; Royal Greenwich"
+  },
+  {
+   "id": "razors",
+   "name": "Razors and razor blades",
+   "bin": "general",
+   "keys": [
+    "razor",
+    "razor blade",
+    "disposable razor",
+    "safety razor",
+    "shaving razor"
+   ],
+   "answer": "Disposable razors can't be recycled at home; some brands run take-back schemes, so check the packaging. Wrap loose blades in tape or put them in a sealed tin so nobody gets cut, then use general waste.",
+   "source": "General UK guidance"
+  },
+  {
+   "id": "perfume_bottle",
+   "name": "Perfume and aftershave bottles",
+   "bin": "glass",
+   "keys": [
+    "perfume",
+    "aftershave",
+    "perfume bottle",
+    "cologne",
+    "fragrance bottle"
+   ],
+   "answer": "Empty glass perfume and aftershave bottles can be recycled with your other glass. Take off any pump, lid or cap if it comes off easily. Use it up first, as part-full bottles shouldn't be recycled.",
+   "source": "Recycle Now Christmas and beauty guidance"
+  },
+  {
+   "id": "hard_plastic",
+   "name": "Buckets, Tupperware and hard plastic",
+   "bin": "special",
+   "keys": [
+    "tupperware",
+    "lunch box",
+    "storage box",
+    "bucket",
+    "plastic bucket",
+    "hard plastic",
+    "plastic furniture",
+    "washing up bowl",
+    "laundry basket",
+    "plastic crate",
+    "milk crate"
+   ],
+   "answer": "Buckets, storage boxes, Tupperware and laundry baskets aren't packaging, so they don't go in your blue bin. Reuse them or donate them. Otherwise check your household recycling centre, and put broken ones in general waste.",
+   "source": "Cambridge City Council plastic page; Islington council"
+  },
+  {
+   "id": "straws_cutlery",
+   "name": "Straws and plastic cutlery",
+   "bin": "general",
+   "keys": [
+    "drinking straw",
+    "plastic straw",
+    "paper straw",
+    "plastic cutlery",
+    "disposable cutlery",
+    "plastic fork",
+    "plastic spoon",
+    "plastic knife"
+   ],
+   "answer": "Straws and plastic cutlery are too small and light for sorting machines, so they go in general waste. Paper straws usually do too, so check your council. A washable metal or bamboo set is the better swap.",
+   "source": "Cambridge City Council plastic page; North Yorkshire council"
+  },
+  {
+   "id": "balloons",
+   "name": "Balloons",
+   "bin": "general",
+   "keys": [
+    "balloon",
+    "foil balloon",
+    "helium balloon"
+   ],
+   "answer": "Balloons, including foil ones, can't be recycled, so they go in general waste. Never let them go outdoors, as they can harm wildlife.",
+   "source": "Islington and North Yorkshire councils"
+  },
+  {
+   "id": "candles",
+   "name": "Candles",
+   "bin": "general",
+   "keys": [
+    "candle",
+    "candle jar",
+    "tealight",
+    "tea light"
+   ],
+   "answer": "Wax and wicks go in general waste. A clean, empty glass candle jar can be recycled with glass once you've scraped out and wiped off the wax, and metal tealight cases can go in with metal if your council takes them. Check yours.",
+   "source": "Royal Greenwich council; general UK guidance"
+  },
+  {
+   "id": "sponges",
+   "name": "Sponges and scourers",
+   "bin": "general",
+   "keys": [
+    "sponge",
+    "scourer",
+    "dish cloth",
+    "scrubbing brush",
+    "cleaning cloth",
+    "foam sponge"
+   ],
+   "answer": "Sponges, scourers and cleaning cloths can't be recycled or composted, so they go in general waste. Greater Cambridge says foam and sponge don't go in the blue bin.",
+   "source": "Cambridge City Council what-goes-in-which-bin"
+  },
+  {
+   "id": "corks",
+   "name": "Corks",
+   "bin": "general",
+   "keys": [
+    "cork",
+    "wine cork",
+    "champagne cork"
+   ],
+   "answer": "Natural corks can't be recycled at home. They can go in a garden compost bin, and some shops and wine merchants collect them, otherwise use general waste. Plastic stoppers go in general waste too.",
+   "source": "North London Waste Authority"
+  },
+  {
+   "id": "cotton_buds",
+   "name": "Cotton buds and cotton wool",
+   "bin": "general",
+   "keys": [
+    "cotton bud",
+    "cotton wool",
+    "cotton pad",
+    "makeup pad",
+    "q tip"
+   ],
+   "answer": "Cotton buds, cotton wool and pads go in general waste. Never flush them, as they block pipes and end up in rivers and seas. Look for paper-stemmed buds next time.",
+   "source": "General UK guidance"
+  },
+  {
+   "id": "black_bags",
+   "name": "Bin bags and black sacks",
+   "bin": "general",
+   "keys": [
+    "black bag",
+    "bin bag",
+    "bin liner",
+    "black sack",
+    "rubbish bag",
+    "black bin bag"
+   ],
+   "answer": "Bin bags themselves go in general waste. Never put your recycling in a black bag: Greater Cambridge says your blue bin may not be emptied if the crews can't see inside, so put your recycling in loose.",
+   "source": "Cambridge City Council A-Z (black bags)"
+  },
+  {
+   "id": "compostable_bags",
+   "name": "Compostable and biodegradable plastic",
+   "bin": "general",
+   "keys": [
+    "compostable bag",
+    "biodegradable bag",
+    "compostable plastic",
+    "biodegradable plastic",
+    "compostable packaging",
+    "corn starch bag",
+    "cornstarch bag"
+   ],
+   "answer": "Compostable and biodegradable bags and packaging don't go in plastic recycling, and Greater Cambridge doesn't accept them in the green bin either, so they go in general waste. Some councils do allow certified compostable caddy liners (look for the seedling logo), so check yours.",
+   "source": "Cambridge City Council what-goes-in-which-bin; Which?; Croydon council"
   }
  ]
 }
