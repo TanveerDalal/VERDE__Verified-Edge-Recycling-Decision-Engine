@@ -4,7 +4,9 @@
 
 VERDE identifies household waste from a photo and gives clear, UK-relevant disposal advice. The vision model and the language model run locally on a Raspberry Pi 5 and an Android phone using **ExecuTorch**, so user data stays private and the system works without an internet connection.
 
-> MSc Artificial Intelligence team project, Anglia Ruskin University
+> MSc Artificial Intelligence project, Anglia Ruskin University
+
+The main app is now **VERDE 2.0**, a rebuild in React Native. It adds a recycling map for Cambridge, bin days with reminders, and a chat that gives a checked answer first and lets Llama put it in simpler words second. The first Kotlin app is still in the repository.
 
 <p align="center">
   <img src="images/app_home_pi_camera.jpg" width="220" alt="VERDE home screen with the live Pi camera">
@@ -25,14 +27,33 @@ Recycling rules differ between UK local authorities, so people are often unsure 
 
 - **Waste classification** into 8 UK disposal classes with EfficientNet-B0, running on the Raspberry Pi 5 (~31 ms per image) or directly on the phone
 - **Disposal advice** from Llama 3.1 8B Instruct (4-bit) on the Pi CPU, grounded in a knowledge base built from UK government recycling guidance
-- **Android app** (Kotlin) with phone-only and phone + Pi modes, live Pi camera feed, results with UK bin mapping, an Ask/chat screen, a Bin Guide, scan History and an Impact tab
+- **Checked recycling facts:** 76 everyday items, with the Greater Cambridge rules (blue, black and green bins, glass, food, soft plastic) written in. Ask Verde shows the checked answer first and Llama's simpler wording second, so a small model can't quietly change the advice
+- **VERDE 2.0 app** (React Native, Expo, TypeScript): scan, result, Ask Verde, a Cambridge recycling map with walking routes, bin days with reminders, scan history you can ask Verde about again, and a Shop and My devices preview for the planned smart bin
+- **First Android app** (Kotlin) with phone-only and phone + Pi modes, live Pi camera feed, results with UK bin mapping, an Ask/chat screen, a Bin Guide, scan History and an Impact tab
 - **On-phone Llama 3.2 1B** with a fallback chain: phone → Pi → built-in advice
-- **WhatsApp access** via the Meta Cloud API: send a photo or a question and get advice back
+- **WhatsApp access** via the Meta Cloud API and a Cloudflare Workers switchboard: send a photo or a question and get advice back. The VERDE app picks whether the Pi or the phone answers
 - **Safety check** that redirects concerning messages to appropriate support resources
 
 ## The product
 
-### Android app
+### VERDE 2.0 app (React Native)
+
+<table>
+  <tr>
+    <td align="center"><img src="Android%20Development/VERDE%202.0/docs/screenshots/scan.jpg" width="190"><br><b>Scan</b><br>Choose the camera and the model</td>
+    <td align="center"><img src="Android%20Development/VERDE%202.0/docs/screenshots/result.jpg" width="190"><br><b>Result</b><br>The bin first, then the steps</td>
+    <td align="center"><img src="Android%20Development/VERDE%202.0/docs/screenshots/ask.jpg" width="190"><br><b>Ask Verde</b><br>Llama 3.2 1B on the phone</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="Android%20Development/VERDE%202.0/docs/screenshots/map.jpg" width="190"><br><b>Map</b><br>Nearest point with a walking route</td>
+    <td align="center"><img src="Android%20Development/VERDE%202.0/docs/screenshots/bin-days.jpg" width="190"><br><b>Bin days</b><br>Your next collections</td>
+    <td align="center"><img src="Android%20Development/VERDE%202.0/docs/screenshots/profile.jpg" width="190"><br><b>Profile</b><br>History, score, help</td>
+  </tr>
+</table>
+
+Home shows a small live map with the nearest recycling point, your real next bin day and your real scan counts. Profile opens My devices, and the Shop tab holds a "coming soon" card for the smart bin. Both are labelled as examples until there is a device to sell.
+
+### First Android app (Kotlin)
 
 <table>
   <tr>
@@ -85,7 +106,31 @@ Recycling rules differ between UK local authorities, so people are often unsure 
  WhatsApp ──► Meta Cloud API ──► webhook server (Cloudflare tunnel) ──► classifier + advice
 ```
 
+The Pi runs a classifier server (port 5000), a Llama server (port 5001, with a warm runner so the model stays loaded) and the WhatsApp bot, each as its own service. The switchboard is a small Cloudflare Worker. In `pi` mode it passes Meta's signed call to the Pi unchanged. In `phone` mode it checks the safety words and Verde's facts itself and asks the phone's Llama 3.2 1B to word the answer. If the chosen side is down, the person is told so and nothing falls back to the other side.
+
 **Edge pipeline:** PyTorch model → `torch.export` → `to_edge_transform_and_lower` (XNNPACK partitioner) → `.pte` file → ExecuTorch runtime on the Pi and on Android. The deployed model file is identical on both devices (verified by file hash).
+
+## How Ask Verde answers
+
+1. **Safety check first.** A message that sounds like someone is in danger gets support information, never recycling advice.
+2. **The checked answer.** Verde looks the question up in its 76 checked items (Greater Cambridge rules, from cambridge.gov.uk) and shows that answer straight away, labelled "Checked answer".
+3. **Llama's simpler words.** A second bubble, labelled with the model that wrote it, puts the same answer in one or two short sentences. The Pi uses Llama 3.1 8B. The phone uses Llama 3.2 1B and adds a note: if it differs from the checked answer, trust the checked answer.
+4. **If Llama isn't available**, the chat says so, and the checked answer above is still the answer.
+
+After a scan, the Pi also keeps ready-made explanations for the common items, so those come back almost instantly.
+
+## What is in this repository
+
+| Folder | What is in it |
+|---|---|
+| [`Android Development`](Android%20Development) | Both phone apps: the first Kotlin app and VERDE 2.0 |
+| [`Pi`](Pi) | The Raspberry Pi servers, the checked knowledge file and their tests |
+| [`Switchboard`](Switchboard) | The Cloudflare Worker that sits in front of WhatsApp |
+| [`Analysis`](Analysis) | The dataset and model notebooks |
+| [`benchmarks`](benchmarks) | Speed and accuracy measurements |
+| [`models`](models) | Model files and export notes |
+| [`design`](design) | The design concept and screens |
+| [`Docs`](Docs) | Architecture notes and the project log |
 
 ## Dataset
 
@@ -159,6 +204,22 @@ On 24 hand-labelled photos of real household items, models scoring 93–95% on t
 | Llama load time | ~14 s |
 | Llama generation speed | ~2.6 tokens/s |
 | Full advice answer | 17.7 s with the model kept loaded (32.3 s when reloaded each time) |
+| Ask answer with a checked fact (pizza box question) | 27.4 s before, **21.7 s** after a shorter Ask prompt. The first word still takes about 8.4 s because the Pi reads the prompt first |
+| Stored scan explanation | About 2 ms (the common items are explained ahead of time) |
+
+Llama on the Pi has a floor of roughly 8 seconds to read the prompt plus about 2.4 tokens a second. The checked answer is shown first so the wait doesn't feel like waiting.
+
+### Small model on the phone
+
+In a 10-fact check, Llama 3.2 1B changed the checked advice in **5 of 10** answers, and one reply about fairy lights was garbled. That is why the checked answer always comes first and the 1B answer carries a warning. A better small model is still open work.
+
+### Map and routing
+
+Recycling points come from OpenStreetMap and ship inside the app, so the map needs no server. Routes are found on the phone with A\*: 4.33 ms per trip against 12.22 ms for Dijkstra, with the same answers. Against the public OSRM foot router, 8 fixed walks around Cambridge differed by a median of 0.8%, and all 8 were within 10%.
+
+### Tests
+
+The VERDE 2.0 logic (bin days, reminders, map, routing, safety, knowledge, Ask flow, devices and history) has over 200 plain Node tests. The Pi side has 91 more.
 
 ## Hardware
 
@@ -189,7 +250,22 @@ Main endpoints:
 | `GET /health` | Server status |
 | `POST /classify` | Send a photo, receive the class, confidence and advice |
 
-The Android app connects to the Pi over the same Wi-Fi network; enter the Pi's IP address in the app.
+The Android app connects to the Pi over the same Wi-Fi network; enter the Pi's IP address in the app. On the Pi, the classifier, the Llama server, the WhatsApp bot and the tunnel can also run as services (`verde-classifier`, `verde-llama`, `verde-whatsapp`, `verde-ngrok`).
+
+The Llama server answers `POST /ask` (and warms its stored explanations with `/prewarm`). Every call needs the Llama token in an `X-Token` header. The token, the Pi's address and the switchboard key are typed into the app on the phone and set on the Pi. They are never kept in this repository.
+
+### Running VERDE 2.0
+
+VERDE 2.0 uses native modules, so Expo Go can't run it. It needs a development build.
+
+```bash
+cd "Android Development/VERDE 2.0"
+npm ci
+npx expo run:android          # builds and installs a development build (Android Studio needed)
+npx expo start --dev-client   # then open the Verde app on the phone
+```
+
+Use `npm ci`, not `npm install`, so the lock file stays as committed. The Pi is optional: the phone can scan, classify and answer questions by itself.
 
 ### Exporting Llama for the Pi
 
@@ -202,6 +278,10 @@ Llama was exported on a PC following the Arm Learning Path *"Run Llama 3 on a Ra
 - **VERDE smart bin:** a modular bin that classifies dropped items, checks for liquid, and sorts them into Recycle, Waste and Special compartments
 - **Street robot mode:** a click-on drive base with LiDAR and a robotic arm that turns the smart bin into a litter-collecting robot
 - **Industry dashboard:** fill levels and waste data for councils, campuses and recycling firms
+- **Verde voice assistant:** talk to the app and hear exactly what Llama answered, for blind and low-vision users first. The microphone button on Home is in place and says "coming soon"
+- **Smart bin controls in the app:** My devices and Add my device (by typed code) already work on the phone. QR scanning, the controls page (bin mode, Come to me) and a hold-to-move Remote need the hardware and the next native build
+- **Real GPS** on the phone, and the council's collection dates read inside the app
+- **A better small model on the phone,** because Llama 3.2 1B changed the checked advice too often
 
 <p align="center">
   <img src="images/future_smart_bin_design.png" width="820" alt="VERDE smart bin concept design">
@@ -218,8 +298,10 @@ Llama was exported on a PC following the Arm Learning Path *"Run Llama 3 on a Ra
 - PyTorch and ExecuTorch; Meta Llama 3.1 and 3.2
 - Arm Learning Paths
 - UK government recycling guidance, used for the knowledge base
+- Greater Cambridge recycling rules from cambridge.gov.uk, used for the checked answers
+- Map data © OpenStreetMap contributors
 - Anglia Ruskin University
 
 ## Licence
 
-Add a licence before making the repository public. Dataset images keep the licences of their original sources, and Llama models are covered by Meta's Llama licence.
+MIT, see [`LICENSE`](LICENSE). Dataset images keep the licences of their original sources, and Llama models are covered by Meta's Llama licence.
