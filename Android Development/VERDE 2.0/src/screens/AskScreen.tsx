@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ask } from '../api/llama';
+import { askSteps } from '../api/llama';
 import { BrandHeader } from '../components/BrandHeader';
 import { Chip, Screen } from '../components/ui';
 import { WhatsAppSheet } from '../components/WhatsAppSheet';
@@ -27,6 +27,10 @@ interface Msg {
   from: 'user' | 'verde';
   text: string;
   source?: string;
+  /** Small heading inside the bubble: "Checked answer", "In simpler words · Llama on your Pi". */
+  label?: string;
+  /** A small grey line instead of a bubble, e.g. "Llama isn't available right now…". Not sent to WhatsApp. */
+  note?: boolean;
   /** The map card under this reply (glass, textile or battery items). Added by the app, not by Llama. */
   map?: MapOption;
   /** "No trip needed" line under this reply (mixed recycling, food or general waste). */
@@ -55,6 +59,7 @@ export function AskScreen({ route, navigation }: Props) {
   ]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
+  const [working, setWorking] = useState<string | null>(null);
   const [whatsappOpen, setWhatsappOpen] = useState(false);
   const listRef = useRef<FlatList<Msg>>(null);
   const counter = useRef(0);
@@ -67,19 +72,36 @@ export function AskScreen({ route, navigation }: Props) {
       setMessages((m) => [...m, { id: id(), from: 'user', text: question }]);
       setInput('');
       setTyping(true);
-      const answer = await ask(question, {
-        engine: settings.engine,
-        piAddress: settings.piAddress,
-        token: settings.llamaToken,
-        local: brain.askLocal,
-      });
-      // The app looks at the item, so the small model cannot forget the card or invent one. Safety replies get neither.
-      const extras =
-        answer.kind === 'safety'
-          ? {}
-          : { map: mapOptionForQuestion(question) ?? undefined, homeNote: homeBinNoteForQuestion(question) ?? undefined };
-      setMessages((m) => [...m, { id: id(), from: 'verde', text: answer.text, source: answer.source, ...extras }]);
-      setTyping(false);
+      try {
+        await askSteps(
+          question,
+          {
+            engine: settings.engine,
+            piAddress: settings.piAddress,
+            token: settings.llamaToken,
+            local: brain.askLocal,
+          },
+          (step) => {
+            if (step.kind === 'working') {
+              setWorking(step.text);
+            } else if (step.kind === 'note') {
+              setMessages((m) => [...m, { id: id(), from: 'verde', text: step.text, note: true }]);
+            } else {
+              // The app looks at the item, so the small model cannot forget the card or invent one. Safety replies get neither.
+              const extras = step.extras
+                ? { map: mapOptionForQuestion(question) ?? undefined, homeNote: homeBinNoteForQuestion(question) ?? undefined }
+                : {};
+              setMessages((m) => [
+                ...m,
+                { id: id(), from: 'verde', text: step.answer.text, source: step.answer.source, label: step.label, ...extras },
+              ]);
+            }
+          },
+        );
+      } finally {
+        setWorking(null);
+        setTyping(false);
+      }
     },
     [typing, settings.engine, settings.piAddress, settings.llamaToken, brain.askLocal],
   );
@@ -100,7 +122,9 @@ export function AskScreen({ route, navigation }: Props) {
 
   const engine = settings.engine;
   const footer = typing
-    ? engine === 'pi'
+    ? working
+      ? working
+      : engine === 'pi'
       ? 'Llama is writing… this takes about 15–20 seconds'
       : engine === 'phone'
         ? 'Llama 3.2 1B is writing on this phone…'
@@ -176,7 +200,7 @@ export function AskScreen({ route, navigation }: Props) {
         onClose={() => setWhatsappOpen(false)}
         variant="chat"
         payload={buildChatPayload(
-          messages.filter((m) => m.id !== 'welcome').map((m) => ({ from: m.from, text: m.text })),
+          messages.filter((m) => m.id !== 'welcome' && !m.note).map((m) => ({ from: m.from, text: m.text })),
         )}
       />
     </Screen>
@@ -186,6 +210,7 @@ export function AskScreen({ route, navigation }: Props) {
 function Bubble({ msg, onOpenMap }: { msg: Msg; onOpenMap: (chip: MapOption['chip']) => void }) {
   const { palette } = useSettings();
   const mine = msg.from === 'user';
+  if (msg.note) return <Text style={[styles.note, { color: palette.textMuted }]}>{msg.text}</Text>;
   return (
     <View style={[styles.bubbleWrap, { alignItems: mine ? 'flex-end' : 'flex-start' }]}>
       <View
@@ -198,6 +223,11 @@ function Bubble({ msg, onOpenMap }: { msg: Msg; onOpenMap: (chip: MapOption['chi
           },
         ]}
       >
+        {!!msg.label && (
+          <Text style={{ color: palette.onAssistantBubble, fontSize: 12, fontWeight: '800', marginBottom: 4, opacity: 0.8 }}>
+            {msg.label}
+          </Text>
+        )}
         <Text selectable style={{ color: mine ? palette.onUserBubble : palette.onAssistantBubble, fontSize: 16, lineHeight: 22 }}>
           {msg.text}
         </Text>
@@ -215,6 +245,7 @@ const styles = StyleSheet.create({
   bubbleWrap: { gap: 4 },
   bubble: { maxWidth: '86%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
   source: { fontSize: 11, marginHorizontal: 6, maxWidth: '86%' },
+  note: { fontSize: 13, marginHorizontal: 6, maxWidth: '86%', fontStyle: 'italic' },
   homeNote: { fontSize: 13, marginHorizontal: 6, maxWidth: '86%' },
   typing: { fontSize: 13, marginLeft: 8, marginTop: 4 },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },

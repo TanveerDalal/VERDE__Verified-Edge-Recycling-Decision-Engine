@@ -50,15 +50,14 @@ interface AskReply {
  *    fact; with no checked fact, or if the model isn't ready, the built-in answer is used.
  * 4. Engine 'builtin' -> the checked answers stored in the app.
  */
-export async function ask(
-  question: string,
-  opts: {
-    engine: Engine;
-    piAddress: string;
-    token: string;
-    local?: (question: string, fact: string) => Promise<string>;
-  },
-): Promise<AskAnswer> {
+export interface AskOptions {
+  engine: Engine;
+  piAddress: string;
+  token: string;
+  local?: (question: string, fact: string) => Promise<string>;
+}
+
+export async function ask(question: string, opts: AskOptions): Promise<AskAnswer> {
   const danger = safetyReply(question);
   if (danger) return { text: danger, source: 'Safety reply', kind: 'safety' };
 
@@ -102,5 +101,77 @@ export async function ask(
       source: `${why} Showing the built-in answer instead.`,
       kind: 'builtin',
     };
+  }
+}
+
+/**
+ * Llama 3.2 1B on the phone changed the checked advice in 5 of 10 tests (wrong bin, or two answers that contradict
+ * each other; SCRUM-47). It is therefore only ever shown as a second, labelled bubble under the checked answer, with a
+ * line telling people to trust the checked answer if the two differ. Set this to false to hide it and show only the
+ * checked answer in phone mode.
+ */
+export const PHONE_REWRITES_FACTS = true;
+export const PHONE_CAUTION = 'Small model: if it differs from the checked answer, trust the checked answer.';
+
+export const CHECKED_LABEL = 'Checked answer';
+export const CHECKED_SOURCE = "From Verde's checked UK recycling facts";
+export const LLAMA_UNAVAILABLE = "Llama isn't available right now. The checked answer above is the answer.";
+
+/** One thing the Ask screen should show, in order. */
+export type AskStep =
+  | { kind: 'answer'; answer: AskAnswer; label?: string; extras: boolean }
+  | { kind: 'working'; text: string }
+  | { kind: 'note'; text: string };
+
+/**
+ * The Ask flow (SCRUM-49). When Verde has a checked fact, it is shown at once as its own "Checked answer" bubble.
+ * Llama then writes the same advice in simpler words and arrives as a second, labelled bubble. It never replaces
+ * the checked one, and if Llama is busy or fails the checked answer simply stands. With no checked fact (or the
+ * built-in engine) there is nothing to show first, so the single answer is shown when it is ready, as before.
+ * `send` is the real ask() and can be replaced in tests.
+ */
+export async function askSteps(
+  question: string,
+  opts: AskOptions,
+  emit: (step: AskStep) => void,
+  send: (question: string, opts: AskOptions) => Promise<AskAnswer> = ask,
+): Promise<void> {
+  const danger = safetyReply(question);
+  if (danger) {
+    emit({ kind: 'answer', answer: { text: danger, source: 'Safety reply', kind: 'safety' }, extras: false });
+    return;
+  }
+
+  const fact = factFor(question);
+  if (fact === null || opts.engine === 'builtin') {
+    emit({ kind: 'answer', answer: await send(question, opts), extras: true });
+    return;
+  }
+
+  emit({
+    kind: 'answer',
+    answer: { text: fact, source: CHECKED_SOURCE, kind: 'builtin' },
+    label: CHECKED_LABEL,
+    extras: true,
+  });
+  if (opts.engine === 'phone' && !PHONE_REWRITES_FACTS) return;
+
+  const onPi = opts.engine === 'pi';
+  emit({
+    kind: 'working',
+    text: onPi
+      ? 'Llama on your Pi is writing it in simpler words…'
+      : 'Llama 3.2 1B is writing it in simpler words on this phone…',
+  });
+  const reply = await send(question, opts);
+  if (reply.kind === 'llama' || reply.kind === 'phone') {
+    emit({
+      kind: 'answer',
+      answer: reply.kind === 'phone' ? { ...reply, source: `${reply.source} · ${PHONE_CAUTION}` } : reply,
+      label: onPi ? 'In simpler words · Llama on your Pi' : 'In simpler words · Llama 3.2 1B on this phone',
+      extras: false,
+    });
+  } else {
+    emit({ kind: 'note', text: LLAMA_UNAVAILABLE });
   }
 }
